@@ -1,0 +1,10 @@
+
+push 34 push 35
+add
+
+jmp l0
+ret
+
+:l0
+push 69
+sub

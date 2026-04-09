@@ -1,0 +1,191 @@
+
+typedef struct {
+    uisz id;
+    uisz op_index;
+    Ciao_String_View name;
+    bool found;
+} Label;
+
+typedef struct {
+    uisz label_id;
+    uisz op_index;
+    Loc loc;
+} Patch_Request;
+
+typedef struct {
+  Lexer *lexer;
+
+  Ops ops;
+  CIAO_DynamicArray(Label) labels;
+  CIAO_DynamicArray(Patch_Request) patches;
+  uisz next_label_id;
+} Parser;
+
+Label *parser_get_label_by_name(Parser *p, Ciao_String_View name) {
+  ciao_da_foreach(Label, it, &p->labels) {
+    if (ciao_sv_eq_sv(it->name, name)) return it;
+  }
+  return NULL;
+}
+
+Label *parser_get_label_by_id(Parser *p, uisz id) {
+  ciao_da_foreach(Label, it, &p->labels) {
+    if (it->id == id) return it;
+  }
+  return NULL;
+}
+
+Label *parser_add_label(Parser *p, uisz index, Ciao_String_View name) {
+  Label label = { .op_index = index, .name = name, .found = false };
+  ciao_da_foreach(Label, it, &p->labels) {
+    if (ciao_sv_eq_sv(it->name, name)) {
+      if (it->found) return NULL;
+      it->op_index = index;
+      it->found = true;
+      return it;
+    }
+  }
+  if (p->labels.len == UI16_MAX) return NULL;
+  if (!ciao_da_push(&p->labels, label)) return NULL;
+  Label *pLabel = ciao_da_last(&p->labels);
+  pLabel->id = p->next_label_id++;
+  return pLabel;
+}
+
+bool parser_step(Parser *p, bool *done) {
+  Ops *ops = &p->ops;
+  Lexer *l = p->lexer;
+  Token t = lexer_next(l);
+  *done = t.kind == TOK_EOF;
+  if (t.kind == TOK_EOF) {
+    *done = true;
+    return true;
+  }
+  if (ops->len > UI16_MAX) {
+    fprintf(stderr, "Too many instructions to compile onto the running system\n");
+    return false;
+  }
+
+  switch (t.kind) {
+  case TOK_COMMA:
+    // fprintf(stderr, "%s:%zu:%zu:"" [ERROR] Unexpected ',' while looking for a command\n", t.loc.file_path, t.loc.row, t.loc.col);
+    fprintf(stderr, Loc_Fmt" [ERROR] Unexpected ',' while looking for a command\n", Loc_Arg(t.loc));
+    return false;
+
+  case TOK_LABEL: {
+    Label *label = parser_get_label_by_name(p, t.ident);
+    if (label != NULL) {
+      if (label->found) {
+        fprintf(stderr, Loc_Fmt" [ERROR] Redefining label that already exists: "CIAO_SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
+        return false;
+      }
+      label->op_index = ops->len;
+      label->found = true;
+    } else {
+      label = parser_add_label(p, ops->len, t.ident);
+      if (!label) {
+        fprintf(stderr, Loc_Fmt" [ERROR,internal] Failed to retrieve label while attempting to define it\n", Loc_Arg(t.loc));
+        return false;
+      }
+      label->found = true;
+    }
+  } return true;
+
+  case TOK_IDENT:
+    if (ciao_sv_eq(t.ident, svz("push"))) {
+      Op_Code op = { .kind = OP_CODE_PUSH };
+      if (!lexer_expect_next_one(l, TOK_INTEGER, &t)) return false;
+      op.data.push.value = t.integer;
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("add"))) {
+      Op_Code op = { .kind = OP_CODE_ADD };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("sub"))) {
+      Op_Code op = { .kind = OP_CODE_SUB };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("ret"))) {
+      Op_Code op = { .kind = OP_CODE_RET };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("halt")) || ciao_sv_eq(t.ident, svz("exit"))) {
+      Op_Code op = { .kind = OP_CODE_HALT };
+      if (!lexer_expect_next_one(l, TOK_INTEGER, &t)) return false;
+      op.data.halt.exit_code = t.integer;
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("jmp"))) {
+      Op_Code op = { .kind = OP_CODE_JMP };
+      if (!lexer_expect_next_some(l, (Token_Kind[]){TOK_IDENT, TOK_LABEL}, 2, &t)) return false;
+      Label *label = parser_get_label_by_name(p, t.ident);
+      if (!label) {
+        label = parser_add_label(p, 0, t.ident);
+        if (!label) return false;
+      }
+      if (label->found) {
+        op.data.jmp.addr = label->op_index;
+      } else {
+        Patch_Request patch = {
+          .label_id = label->id,
+          .op_index = ops->len,
+          .loc = t.loc,
+        };
+        if (!ciao_da_push(&p->patches, patch)) return false;
+      }
+      return ciao_da_push(ops, op);
+    }
+
+    // if (ciao_sv_eq_sv_ascii_ignore_case(t.ident, ciao_sv_from_zstr("pop"))) {
+    // }
+
+    fprintf(stderr, Loc_Fmt" [ERROR] Unknown word used: '"CIAO_SV_Fmt"'\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
+    return false;
+
+  case TOK_UNKNOWN:
+    fprintf(stderr, Loc_Fmt" [ERROR] Unexpected byte hit while lexing: %d\n", Loc_Arg(t.loc), t.unknown);
+    return false;
+
+  case TOK_INTEGER:
+    fprintf(stderr, Loc_Fmt" [WARN] Free-standing integer is ignored.\n", Loc_Arg(t.loc));
+    return true;
+
+  case TOK_EOF:
+    return true;
+  }
+
+  fprintf(stderr, "%s:%d: [ERROR] Unhandled token kind while parsing: %d\n", __FILE__, __LINE__, (int)t.kind);
+  return false;
+}
+
+bool parser_backpatch(Parser *p) {
+  Patch_Request pr;
+  while (ciao_da_pop(&p->patches, &pr)) {
+    Label *label = parser_get_label_by_id(p, pr.label_id);
+    if (!label || !label->found) {
+      fprintf(stderr, Loc_Fmt" [ERROR] Referencing label that does not exist\n", Loc_Arg(pr.loc));
+      return false;
+    }
+    p->ops.items[pr.op_index].data.jmp.addr = label->op_index;
+  }
+  return true;
+}
+
+bool parser_parse_and_backpatch(Parser *p) {
+  bool result = true;
+  while (result) {
+    bool done = false;
+    result = parser_step(p, &done);
+    if (done) break;
+    if (!result) return false;
+  }
+
+  result = parser_backpatch(p);
+  return result;
+}
