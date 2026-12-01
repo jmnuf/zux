@@ -1,14 +1,17 @@
+#include <inttypes.h>
 
 typedef enum: byte_t {
   OP_CODE_HALT, OP_CODE_RET,
   OP_CODE_PUSH, OP_CODE_POP,
+  OP_CODE_DUP,
   OP_CODE_ADD, OP_CODE_SUB,
   // OP_CODE_MULT, OP_CODE_DIV,
   OP_CODE_LOAD, OP_CODE_SAVE,
-  OP_CODE_JMP,// OP_CODE_JMP_IF,
+  OP_CODE_JMP, OP_CODE_JNZ, OP_CODE_JZ,
   OP_CODE_MEM_ALLOC,
   // OP_CODE_MEM_FREE,
   // OP_CODE_SYSCALL,
+  OP_CODE_PU16, OP_CODE_PS16, OP_CODE_PCHAR,
 } Op_Code_Kind;
 
 typedef struct {
@@ -205,6 +208,15 @@ ui16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       }
       break;
 
+    case OP_CODE_DUP: {
+      si16 value = *(si16*)vm->stack.offset;
+      if (!vm_push(vm, value)) {
+        fprintf(stderr, "Failed to push duplicate to stack: %u\n", value);
+        result = 139;
+        goto defer;
+      }
+    } break;
+
     case OP_CODE_SUB:
       if (!vm_sub(vm)) {
         fprintf(stderr, "Failed to subtract elements from stack\n");
@@ -233,6 +245,16 @@ ui16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       pc = inst.data.jmp.addr;
       break;
 
+    case OP_CODE_JNZ: {
+      ui16 val = vm_stack_pop_ui16(vm);
+      if (val != 0) pc = inst.data.jmp.addr;
+    } break;
+
+    case OP_CODE_JZ: {
+      ui16 val = vm_stack_pop_ui16(vm);
+      if (val == 0) pc = inst.data.jmp.addr;
+    } break;
+
     case OP_CODE_MEM_ALLOC:
       if (!vm_mem_alloc(vm, inst.data.mem_alloc.count)) {
         result = 139;
@@ -242,6 +264,26 @@ ui16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
 
     // case OP_CODE_SYSCALL:
     //   break;
+
+    case OP_CODE_PU16: {
+      ui16 val = vm_stack_pop_ui16(vm);
+      printf("%"PRIu16, val);
+      fflush(stdout);
+    } break;
+
+    case OP_CODE_PS16: {
+      ui16 val = vm_stack_pop_ui16(vm);
+      printf("%"PRIi16, val);
+      fflush(stdout);
+    } break;
+
+    case OP_CODE_PCHAR: {
+      si16 val = vm_stack_pop_si16(vm);
+      char ch = (char)val;
+      fputc(ch, stdout);
+      fflush(stdout);
+    } break;
+
     }
   }
 

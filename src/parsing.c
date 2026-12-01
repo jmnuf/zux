@@ -114,6 +114,26 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
+    if (ciao_sv_eq(t.ident, svz("dup"))) {
+      Op_Code op = { .kind = OP_CODE_DUP };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("pchar"))) {
+      Op_Code op = { .kind = OP_CODE_PCHAR };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("pui16"))) {
+      Op_Code op = { .kind = OP_CODE_PU16 };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("psi16"))) {
+      Op_Code op = { .kind = OP_CODE_PS16 };
+      return ciao_da_push(ops, op);
+    }
+
     if (ciao_sv_eq(t.ident, svz("halt")) || ciao_sv_eq(t.ident, svz("exit"))) {
       Op_Code op = { .kind = OP_CODE_HALT };
       if (!lexer_expect_next_one(l, TOK_INTEGER, &t)) return false;
@@ -121,8 +141,12 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
-    if (ciao_sv_eq(t.ident, svz("jmp"))) {
-      Op_Code op = { .kind = OP_CODE_JMP };
+    if (ciao_sv_eq(t.ident, svz("jmp")) || ciao_sv_eq(t.ident, svz("jnz")) || ciao_sv_eq(t.ident, svz("jz"))) {
+      Op_Code op = {0};
+      if (ciao_sv_eq(t.ident, svz("jnz")))     op.kind = OP_CODE_JNZ;
+      else if (ciao_sv_eq(t.ident, svz("jz"))) op.kind = OP_CODE_JZ;
+      else                                     op.kind = OP_CODE_JMP;
+
       if (!lexer_expect_next_some(l, (Token_Kind[]){TOK_IDENT, TOK_LABEL}, 2, &t)) return false;
       Label *label = parser_get_label_by_name(p, t.ident);
       if (!label) {
@@ -141,9 +165,6 @@ bool parser_step(Parser *p, bool *done) {
       }
       return ciao_da_push(ops, op);
     }
-
-    // if (ciao_sv_eq_sv_ascii_ignore_case(t.ident, ciao_sv_from_zstr("pop"))) {
-    // }
 
     fprintf(stderr, Loc_Fmt" [ERROR] Unknown word used: '"CIAO_SV_Fmt"'\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
     return false;

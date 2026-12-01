@@ -2,9 +2,16 @@
 push 34 push 35
 add
 
-jmp l0
+dup pchar
+
+jnz :lbl
 ret
+
+:lbl
+jmp l0
 
 :l0
 push 69
 sub
+psi16
+push 10 pchar
