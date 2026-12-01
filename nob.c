@@ -21,6 +21,25 @@ void cc_debug_info(Cmd *cmd) {
 #endif
 }
 
+void etags(Cmd *cmd) {
+  cmd_append(cmd, "etags", "-o", "TAGS");
+  cmd_append(cmd, "./src/lexer.c");
+  cmd_append(cmd, "./src/parsing.c");
+  cmd_append(cmd, "./src/ints.h");
+  cmd_append(cmd, "./src/vm.c");
+  cmd_append(cmd, "./src/main.c");
+  cmd_append(cmd, "./src/ciao.h");
+  cmd_append(cmd, "./thirdparty/ciao_ca.h");
+  cmd_append(cmd, "./thirdparty/ciao_strut.h");
+  cmd_append(cmd, "./thirdparty/ciao_vista.h");
+  cmd_append(cmd, "./nob.c");
+  cmd_append(cmd, "./nob.h");
+  if (needs_rebuild("TAGS", cmd->items + 3, cmd->count-3)) {
+    cmd_run(cmd);
+  } else {
+    cmd->count = 0;
+  }
+}
 
 int main(int argc, char **argv) {
   NOB_GO_REBUILD_URSELF(argc, argv);
@@ -41,6 +60,11 @@ int main(int argc, char **argv) {
       continue;
     }
 
+    if (strcmp(arg, "-etags") == 0) {
+      etags(&cmd);
+      continue;
+    }
+
     if (strcmp(arg, "run") == 0) {
       should_run = true;
       break;
@@ -51,9 +75,15 @@ int main(int argc, char **argv) {
 
   const char *output_path = BUILD_FOLDER"zux";
   const char *input_paths[] = {
-    "src/main.c",
-    "src/lexer.c",
-    "src/parsing.c",
+    "./src/main.c",
+    "./src/lexer.c",
+    "./src/parsing.c",
+    "./src/ints.h",
+    "./src/vm.c",
+    "./src/ciao.h",
+    "./thirdparty/ciao_ca.h",
+    "./thirdparty/ciao_strut.h",
+    "./thirdparty/ciao_vista.h",
   };
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (force_rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
