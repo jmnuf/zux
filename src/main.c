@@ -83,19 +83,10 @@ bool write_bytecode_file(String_Builder *sb, const char *output_path, const Ops 
       break;
 
     case OP_CODE_POP:
-    case OP_CODE_LOAD:
     case OP_CODE_JMP:
     case OP_CODE_JNZ:
     case OP_CODE_JZ:
-    case OP_CODE_MEM_ALLOC:
       data.unsign = op->data.jmp.addr;
-      sb_append_buf(sb, data.raw, sizeof(data.raw));
-      break;
-
-    case OP_CODE_SAVE:
-      data.unsign = op->data.save.addr;
-      sb_append_buf(sb, data.raw, sizeof(data.raw));
-      data.sign = op->data.save.value;
       sb_append_buf(sb, data.raw, sizeof(data.raw));
       break;
 
@@ -106,6 +97,10 @@ bool write_bytecode_file(String_Builder *sb, const char *output_path, const Ops 
     case OP_CODE_PU16:
     case OP_CODE_PS16:
     case OP_CODE_PCHAR:
+    case OP_CODE_MEM_LOAD:
+    case OP_CODE_MEM_SAVE:
+    case OP_CODE_MEM_ALLOC:
+    case OP_CODE_MEM_FREE:
       break;
     }
   }
@@ -147,24 +142,12 @@ bool read_bytecode_file(String_Builder *sb, const char *file_path, Ops *ops) {
       break;
 
     case OP_CODE_POP:
-    case OP_CODE_LOAD:
     case OP_CODE_JMP:
     case OP_CODE_JNZ:
     case OP_CODE_JZ:
-    case OP_CODE_MEM_ALLOC:
       ssv = ciao_sv_chop_left(&sv, sizeof(data.raw));
       memcpy(data.raw, ssv.data, ssv.len);
       inst.data.jmp.addr = data.unsign;
-      break;
-
-    case OP_CODE_SAVE:
-      ssv = ciao_sv_chop_left(&sv, sizeof(data.raw));
-      memcpy(data.raw, ssv.data, ssv.len);
-      inst.data.save.addr = data.unsign;
-
-      ssv = ciao_sv_chop_left(&sv, sizeof(data.raw));
-      memcpy(data.raw, ssv.data, ssv.len);
-      inst.data.save.value = data.sign;
       break;
 
     case OP_CODE_RET:
@@ -174,6 +157,10 @@ bool read_bytecode_file(String_Builder *sb, const char *file_path, Ops *ops) {
     case OP_CODE_PCHAR:
     case OP_CODE_PU16:
     case OP_CODE_PS16:
+    case OP_CODE_MEM_ALLOC:
+    case OP_CODE_MEM_SAVE:
+    case OP_CODE_MEM_LOAD:
+    case OP_CODE_MEM_FREE:
       break;
 
     default:
@@ -275,3 +262,6 @@ int main(int argc, char **argv) {
 
 #define CIAO_IMPLEMENTATION
 #include "ciao.h"
+
+#define DIEQ_IMPLEMENTATION
+#include "dieq.h"

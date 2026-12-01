@@ -141,6 +141,26 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
+    if (ciao_sv_eq(t.ident, svz("malloc"))) {
+      Op_Code op = { .kind = OP_CODE_MEM_ALLOC };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("msave"))) {
+      Op_Code op = { .kind = OP_CODE_MEM_SAVE };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("mload"))) {
+      Op_Code op = { .kind = OP_CODE_MEM_LOAD };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("mfree"))) {
+      Op_Code op = { .kind = OP_CODE_MEM_FREE };
+      return ciao_da_push(ops, op);
+    }
+
     if (ciao_sv_eq(t.ident, svz("jmp")) || ciao_sv_eq(t.ident, svz("jnz")) || ciao_sv_eq(t.ident, svz("jz"))) {
       Op_Code op = {0};
       if (ciao_sv_eq(t.ident, svz("jnz")))     op.kind = OP_CODE_JNZ;
@@ -174,7 +194,7 @@ bool parser_step(Parser *p, bool *done) {
     return false;
 
   case TOK_INTEGER:
-    fprintf(stderr, Loc_Fmt" [WARN] Free-standing integer is ignored.\n", Loc_Arg(t.loc));
+    fprintf(stderr, Loc_Fmt" [WARN] Free-standing %s is ignored.\n", Loc_Arg(t.loc), token_kind_name(t.kind));
     return true;
 
   case TOK_EOF:

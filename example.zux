@@ -4,8 +4,10 @@ add
 
 dup pchar
 
+push 1
 jnz :lbl
-ret
+halt 69
+
 
 :lbl
 jmp l0
@@ -15,3 +17,14 @@ push 69
 sub
 psi16
 push 10 pchar
+
+push 2 malloc
+push '0 pchar push 'x pchar
+dup pui16
+push '\n pchar
+dup push 69 msave
+dup mload pchar
+push '\n pchar
+mfree
+
+

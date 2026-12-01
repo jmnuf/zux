@@ -48,6 +48,7 @@ static inline const char *token_kind_name(Token_Kind kind) {
     return "Label";
   case TOK_INTEGER:
     return "Integer";
+
   default:
     return "Unknown";
   }
@@ -83,14 +84,39 @@ Token lexer_next(Lexer *l) {
     }
 
     if (ciao_sv_has_zstr_prefix(sv, "//")) {
-      const char *start = sv.data;
       ciao_sv_chop_by_char(&sv, '\n');
-      const char *end = sv.data;
-      if (end - 1 > start && *(end-1) == '\n') {
-        sv.data--;
-        sv.len++;
-      }
+      loc.row += 1;
+      loc.col  = 0;
       continue;
+    }
+
+    if (*sv.data == '\'') {
+      Loc end_loc = loc;
+      loc.sv = sv;
+      t.kind = TOK_INTEGER;
+      t.integer = 0;
+      ciao_sv_chop_left(&sv, 1);
+      end_loc.col++;
+      if (sv.len == 0) break;
+      char c = sv.data[0];
+      if (c == '\\') {
+        if (sv.len == 1) {
+          fprintf(stderr, Loc_Fmt" [ERROR] Incomplete character escape sequence\n", Loc_Arg(loc));
+          abort();
+        }
+        c = sv.data[1];
+        switch (c) {
+        case 'n': c = '\n'; break;
+        case 't': c = '\t'; break;
+        default: c = 0; break;
+        }
+        ciao_sv_chop_left(&sv, 2);
+      } else {
+        ciao_sv_chop_left(&sv, 1);
+      }
+      t.integer = (ui16)c;
+      loc = end_loc;
+      break;
     }
 
     if (isdigit(*sv.data)) {

@@ -23,17 +23,14 @@ void cc_debug_info(Cmd *cmd) {
 
 void etags(Cmd *cmd) {
   cmd_append(cmd, "etags", "-o", "TAGS");
-  cmd_append(cmd, "./src/lexer.c");
-  cmd_append(cmd, "./src/parsing.c");
   cmd_append(cmd, "./src/ints.h");
+  cmd_append(cmd, "./src/lexer.c", "./src/parsing.c");
   cmd_append(cmd, "./src/vm.c");
   cmd_append(cmd, "./src/main.c");
   cmd_append(cmd, "./src/ciao.h");
-  cmd_append(cmd, "./thirdparty/ciao_ca.h");
-  cmd_append(cmd, "./thirdparty/ciao_strut.h");
-  cmd_append(cmd, "./thirdparty/ciao_vista.h");
-  cmd_append(cmd, "./nob.c");
-  cmd_append(cmd, "./nob.h");
+  cmd_append(cmd, "./thirdparty/ciao_ca.h", "./thirdparty/ciao_strut.h", "./thirdparty/ciao_vista.h");
+  cmd_append(cmd, "./thirdparty/dieq.h");
+  cmd_append(cmd, "./nob.c", "./nob.h");
   if (needs_rebuild("TAGS", cmd->items + 3, cmd->count-3)) {
     cmd_run(cmd);
   } else {
@@ -84,6 +81,7 @@ int main(int argc, char **argv) {
     "./thirdparty/ciao_ca.h",
     "./thirdparty/ciao_strut.h",
     "./thirdparty/ciao_vista.h",
+    "./thirdparty/dieq.h",
   };
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (force_rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
