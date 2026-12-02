@@ -82,21 +82,18 @@ bool write_bytecode_file(String_Builder *sb, const char *output_path, const Ops 
       sb_append_buf(sb, data.raw, sizeof(data.raw));
       break;
 
-    case OP_CODE_POP:
-    case OP_CODE_JMP:
-    case OP_CODE_JNZ:
-    case OP_CODE_JZ:
+    case OP_CODE_JMP: case OP_CODE_JNZ: case OP_CODE_JZ:
+    case OP_CODE_CALL:
       data.unsign = op->data.jmp.addr;
       sb_append_buf(sb, data.raw, sizeof(data.raw));
       break;
 
-    case OP_CODE_RET:
-    case OP_CODE_ADD:
-    case OP_CODE_SUB:
+    case OP_CODE_RET: case OP_CODE_QUIT:
+    case OP_CODE_ADD: case OP_CODE_SUB:
+    case OP_CODE_MULT: case OP_CODE_DIV:
     case OP_CODE_DUP:
-    case OP_CODE_PU16:
-    case OP_CODE_PS16:
-    case OP_CODE_PCHAR:
+    case OP_CODE_PU16: case OP_CODE_PS16:
+    case OP_CODE_PCHAR: case OP_CODE_PZSTR:
     case OP_CODE_MEM_LOAD:
     case OP_CODE_MEM_SAVE:
     case OP_CODE_MEM_ALLOC:
@@ -128,43 +125,46 @@ bool read_bytecode_file(String_Builder *sb, const char *file_path, Ops *ops) {
     Ciao_String_View ssv = ciao_sv_chop_left(&sv, 1);
     char b = ssv.data[0];
     Op_Code inst = { .kind = (Op_Code_Kind)b };
+    bool valid = false;
     switch (inst.kind) {
     case OP_CODE_HALT:
+      valid = true;
       ssv = ciao_sv_chop_left(&sv, sizeof(data.raw));
       memcpy(data.raw, ssv.data, ssv.len);
       inst.data.halt.exit_code = data.sign;
       break;
 
     case OP_CODE_PUSH:
+      valid = true;
       ssv = ciao_sv_chop_left(&sv, sizeof(data.raw));
       memcpy(data.raw, ssv.data, ssv.len);
       inst.data.push.value = data.sign;
       break;
 
-    case OP_CODE_POP:
     case OP_CODE_JMP:
     case OP_CODE_JNZ:
     case OP_CODE_JZ:
+    case OP_CODE_CALL:
+      valid = true;
       ssv = ciao_sv_chop_left(&sv, sizeof(data.raw));
       memcpy(data.raw, ssv.data, ssv.len);
       inst.data.jmp.addr = data.unsign;
       break;
 
-    case OP_CODE_RET:
-    case OP_CODE_ADD:
-    case OP_CODE_SUB:
     case OP_CODE_DUP:
-    case OP_CODE_PCHAR:
-    case OP_CODE_PU16:
-    case OP_CODE_PS16:
-    case OP_CODE_MEM_ALLOC:
-    case OP_CODE_MEM_SAVE:
-    case OP_CODE_MEM_LOAD:
-    case OP_CODE_MEM_FREE:
+    case OP_CODE_RET: case OP_CODE_QUIT:
+    case OP_CODE_ADD: case OP_CODE_SUB:
+    case OP_CODE_MULT: case OP_CODE_DIV:
+    case OP_CODE_PCHAR: case OP_CODE_PZSTR:
+    case OP_CODE_PU16: case OP_CODE_PS16:
+    case OP_CODE_MEM_ALLOC: case OP_CODE_MEM_SAVE:
+    case OP_CODE_MEM_LOAD: case OP_CODE_MEM_FREE:
+      valid = true;
       break;
+    }
 
-    default:
-      nob_log(ERROR, "Invalid bytecode op code provided: %d", inst.kind);
+    if (!valid) {
+      nob_log(ERROR, "Invalid bytecode op code provided: %s(%d)", vm_opcode_name(inst.kind), inst.kind);
       return_defer(false);
     }
 

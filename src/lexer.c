@@ -69,7 +69,7 @@ Token lexer_next(Lexer *l) {
     while (sv.len > 0 && isspace(*sv.data)) {
       if (*sv.data == '\n') {
         loc.row += 1;
-        loc.col  = 0;
+        loc.col  = 1;
       } else {
         loc.col += 1;
       }
@@ -86,7 +86,7 @@ Token lexer_next(Lexer *l) {
     if (ciao_sv_has_zstr_prefix(sv, "//")) {
       ciao_sv_chop_by_char(&sv, '\n');
       loc.row += 1;
-      loc.col  = 0;
+      loc.col  = 1;
       continue;
     }
 

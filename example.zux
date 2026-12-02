@@ -1,30 +1,49 @@
+call :_start
+quit
 
-push 34 push 35
-add
+:pnewline
+  push '\n
+  pchar
+  ret
 
-dup pchar
+:alloc_hello_zstr
+  push 15 malloc
+  dup push 0 add
+  push 'H msave
+  dup push 1 add
+  push 'e msave
+  dup push 2 add
+  push 'l msave
+  dup push 3 add
+  push 'l msave
+  dup push 4 add
+  push 'o msave
+  dup push 5 add
+  push ', msave
+  dup push 6 add
+  push '  msave
+  dup push 7 add
+  push 'S msave
+  dup push 8 add
+  push 'e msave
+  dup push 9 add
+  push 'a msave
+  dup push 10 add
+  push 'm msave
+  dup push 11 add
+  push 'e msave
+  dup push 12 add
+  push 'n msave
+  dup push 13 add
+  push '\n msave
+  dup push 14 add
+  push 0 msave
+  ret
 
-push 1
-jnz :lbl
-halt 69
 
-
-:lbl
-jmp l0
-
-:l0
-push 69
-sub
-psi16
-push 10 pchar
-
-push 2 malloc
-push '0 pchar push 'x pchar
-dup pui16
-push '\n pchar
-dup push 69 msave
-dup mload pchar
-push '\n pchar
-mfree
-
-
+:_start
+  call alloc_hello_zstr
+  dup pui16       call pnewline
+  dup pzstr
+  mfree
+  ret
