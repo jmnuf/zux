@@ -109,6 +109,16 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
+    if (ciao_sv_eq(t.ident, svz("mlt"))) {
+      Op_Code op = { .kind = OP_CODE_MULT };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("div"))) {
+      Op_Code op = { .kind = OP_CODE_DIV };
+      return ciao_da_push(ops, op);
+    }
+
     if (ciao_sv_eq(t.ident, svz("ret"))) {
       Op_Code op = { .kind = OP_CODE_RET };
       return ciao_da_push(ops, op);
