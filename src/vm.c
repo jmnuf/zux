@@ -7,7 +7,8 @@ typedef enum: byte_t {
 
   // Stack
   OP_CODE_PUSH, OP_CODE_DUP,
-  OP_CODE_SWAP, OP_CODE_ROT,
+  OP_CODE_SWAP, OP_CODE_FORWARD_ROT,
+  OP_CODE_BACKWARD_ROT,
 
   // Mathematics
   OP_CODE_ADD, OP_CODE_SUB,
@@ -251,8 +252,10 @@ const char *vm_opcode_name(Op_Code_Kind kind) {
     return "OP_CODE_DUP";
   case OP_CODE_SWAP:
     return "OP_CODE_SWAP";
-  case OP_CODE_ROT:
-    return "OP_CODE_ROT";
+  case OP_CODE_FORWARD_ROT:
+    return "OP_CODE_FORWARD_ROT";
+  case OP_CODE_BACKWARD_ROT:
+    return "OP_CODE_BACKWARD_ROT";
   case OP_CODE_ADD:
     return "OP_CODE_ADD";
   case OP_CODE_SUB:
@@ -352,7 +355,7 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       }
     } break;
 
-    case OP_CODE_ROT: {
+    case OP_CODE_FORWARD_ROT: {
       if (vm_stack_count(vm) < 3) {
         result = 3;
         goto defer;
@@ -360,8 +363,21 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       si16 c = vm_stack_pop_si16(vm);
       si16 b = vm_stack_pop_si16(vm);
       si16 a = vm_stack_pop_si16(vm);
-      vm_stack_push(vm, c);
       vm_stack_push(vm, b);
+      vm_stack_push(vm, a);
+      vm_stack_push(vm, c);
+    } break;
+
+    case OP_CODE_BACKWARD_ROT: {
+      if (vm_stack_count(vm) < 3) {
+        result = 3;
+        goto defer;
+      }
+      si16 c = vm_stack_pop_si16(vm);
+      si16 b = vm_stack_pop_si16(vm);
+      si16 a = vm_stack_pop_si16(vm);
+      vm_stack_push(vm, b);
+      vm_stack_push(vm, c);
       vm_stack_push(vm, a);
     } break;
 

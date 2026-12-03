@@ -93,7 +93,7 @@ bool write_bytecode_file(String_Builder *sb, const char *output_path, const Ops 
     case OP_CODE_ADD: case OP_CODE_SUB:
     case OP_CODE_MULT: case OP_CODE_DIV:
     case OP_CODE_DUP: case OP_CODE_SWAP:
-    case OP_CODE_ROT:
+    case OP_CODE_FORWARD_ROT: case OP_CODE_BACKWARD_ROT:
     case OP_CODE_PU16: case OP_CODE_PS16:
     case OP_CODE_PCHAR: case OP_CODE_PZSTR:
     case OP_CODE_PPTR:
@@ -156,7 +156,7 @@ bool read_bytecode_file(String_Builder *sb, const char *file_path, Ops *ops) {
       break;
 
     case OP_CODE_DUP: case OP_CODE_SWAP:
-    case OP_CODE_ROT:
+    case OP_CODE_FORWARD_ROT: case OP_CODE_BACKWARD_ROT:
     case OP_CODE_RET: case OP_CODE_QUIT:
     case OP_CODE_ADD: case OP_CODE_SUB:
     case OP_CODE_MULT: case OP_CODE_DIV:

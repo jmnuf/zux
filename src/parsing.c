@@ -197,8 +197,13 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
-    if (ciao_sv_eq(t.ident, svz("rot"))) {
-      Op_Code op = { .kind = OP_CODE_ROT };
+    if (ciao_sv_eq(t.ident, svz("frot"))) {
+      Op_Code op = { .kind = OP_CODE_FORWARD_ROT };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("brot"))) {
+      Op_Code op = { .kind = OP_CODE_BACKWARD_ROT };
       return ciao_da_push(ops, op);
     }
 

@@ -20,6 +20,6 @@
   dup call zstr_len // [ ptr_a, len ]
   push 1 add        // [ ptr_a, len+1 ]
   dup malloc        // [ ptr_a, len+1, ptr_b ]
-  rot               // [ len+1, ptr_b, ptr_a ]
+  frot              // [ len+1, ptr_b, ptr_a ]
   mcopy             // [ ptr_b ]
   ret
