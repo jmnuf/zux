@@ -197,6 +197,11 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
+    if (ciao_sv_eq(t.ident, svz("rot"))) {
+      Op_Code op = { .kind = OP_CODE_ROT };
+      return ciao_da_push(ops, op);
+    }
+
     if (ciao_sv_eq(t.ident, svz("ret"))) {
       Op_Code op = { .kind = OP_CODE_RET };
       return ciao_da_push(ops, op);
@@ -246,6 +251,11 @@ bool parser_step(Parser *p, bool *done) {
 
     if (ciao_sv_eq(t.ident, svz("msave"))) {
       Op_Code op = { .kind = OP_CODE_MEM_SAVE };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("mcopy"))) {
+      Op_Code op = { .kind = OP_CODE_MEM_COPY };
       return ciao_da_push(ops, op);
     }
 

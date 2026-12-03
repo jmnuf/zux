@@ -93,11 +93,13 @@ bool write_bytecode_file(String_Builder *sb, const char *output_path, const Ops 
     case OP_CODE_ADD: case OP_CODE_SUB:
     case OP_CODE_MULT: case OP_CODE_DIV:
     case OP_CODE_DUP: case OP_CODE_SWAP:
+    case OP_CODE_ROT:
     case OP_CODE_PU16: case OP_CODE_PS16:
     case OP_CODE_PCHAR: case OP_CODE_PZSTR:
     case OP_CODE_PPTR:
     case OP_CODE_MEM_LOAD:
     case OP_CODE_MEM_SAVE:
+    case OP_CODE_MEM_COPY:
     case OP_CODE_MEM_ALLOC:
     case OP_CODE_MEM_FREE:
       break;
@@ -154,6 +156,7 @@ bool read_bytecode_file(String_Builder *sb, const char *file_path, Ops *ops) {
       break;
 
     case OP_CODE_DUP: case OP_CODE_SWAP:
+    case OP_CODE_ROT:
     case OP_CODE_RET: case OP_CODE_QUIT:
     case OP_CODE_ADD: case OP_CODE_SUB:
     case OP_CODE_MULT: case OP_CODE_DIV:
@@ -162,6 +165,7 @@ bool read_bytecode_file(String_Builder *sb, const char *file_path, Ops *ops) {
     case OP_CODE_PU16: case OP_CODE_PS16:
     case OP_CODE_MEM_ALLOC: case OP_CODE_MEM_SAVE:
     case OP_CODE_MEM_LOAD: case OP_CODE_MEM_FREE:
+    case OP_CODE_MEM_COPY:
       valid = true;
       break;
     }
