@@ -227,6 +227,11 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
+    if (ciao_sv_eq(t.ident, svz("pptr"))) {
+      Op_Code op = { .kind = OP_CODE_PPTR };
+      return ciao_da_push(ops, op);
+    }
+
     if (ciao_sv_eq(t.ident, svz("halt")) || ciao_sv_eq(t.ident, svz("exit"))) {
       Op_Code op = { .kind = OP_CODE_HALT };
       if (!lexer_expect_next_one(l, TOK_INTEGER, &t)) return false;

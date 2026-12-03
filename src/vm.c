@@ -22,7 +22,7 @@ typedef enum: byte_t {
 
   // Printing
   OP_CODE_PU16, OP_CODE_PS16, OP_CODE_PCHAR,
-  OP_CODE_PZSTR,
+  OP_CODE_PZSTR, OP_CODE_PPTR,
 } Op_Code_Kind;
 
 typedef struct {
@@ -281,6 +281,8 @@ const char *vm_opcode_name(Op_Code_Kind kind) {
     return "OP_CODE_PCHAR";
   case OP_CODE_PZSTR:
     return "OP_CODE_PZSTR";
+  case OP_CODE_PPTR:
+    return "OP_CODE_PPTR";
   }
 
   return "INVALID_OP_CODE";
@@ -450,6 +452,11 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       ui16 addr = vm_stack_pop_ui16(vm);
       const char *zstr = (const char*)((ui8*)vm->memory.start + addr);
       fputs(zstr, stdout);
+    } break;
+
+    case OP_CODE_PPTR: {
+      ui16 addr = vm_stack_pop_ui16(vm);
+      printf("0x%05x", addr);
     } break;
     }
   }
