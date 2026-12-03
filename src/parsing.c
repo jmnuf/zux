@@ -61,7 +61,7 @@ bool parser_step(Parser *p, bool *done) {
     *done = true;
     return true;
   }
-  if (ops->len > UI16_MAX) {
+  if (ops->len > UI32_MAX) {
     fprintf(stderr, "Too many instructions to compile onto the running system\n");
     return false;
   }
@@ -119,6 +119,16 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
+    if (ciao_sv_eq(t.ident, svz("dup"))) {
+      Op_Code op = { .kind = OP_CODE_DUP };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("swap"))) {
+      Op_Code op = { .kind = OP_CODE_SWAP };
+      return ciao_da_push(ops, op);
+    }
+
     if (ciao_sv_eq(t.ident, svz("ret"))) {
       Op_Code op = { .kind = OP_CODE_RET };
       return ciao_da_push(ops, op);
@@ -126,11 +136,6 @@ bool parser_step(Parser *p, bool *done) {
 
     if (ciao_sv_eq(t.ident, svz("quit"))) {
       Op_Code op = { .kind = OP_CODE_QUIT };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("dup"))) {
-      Op_Code op = { .kind = OP_CODE_DUP };
       return ciao_da_push(ops, op);
     }
 

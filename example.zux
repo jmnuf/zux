@@ -6,8 +6,18 @@ quit
   pchar
   ret
 
+:zstr_len              // expects stack: [ ptr_src ]
+  dup :_zstr_len_check // [ ptr_src, ptr_it ]
+  dup mload            // [ ptr_src, ptr_it, char ]
+  jz :_zstr_len_ret    // [ ptr_src, ptr_it ]
+  push 1 add           // [ ptr_src, ptr_it, 1 ] -> [ ptr_src, ptr_it ]
+  jmp :_zstr_len_check // [ ptr_src, ptr_it ]
+  :_zstr_len_ret       // [ ptr_src, ptr_it ]
+  swap sub             // [ ptr_it, ptr_src ] -> [ length ]
+  ret
+
 :alloc_hello_zstr
-  push 15 malloc
+  push 14 malloc
   dup push 0 add
   push 'H msave
   dup push 1 add
@@ -35,15 +45,14 @@ quit
   dup push 12 add
   push 'n msave
   dup push 13 add
-  push '\n msave
-  dup push 14 add
   push 0 msave
   ret
 
 
 :_start
   call alloc_hello_zstr
-  dup pui16       call pnewline
-  dup pzstr
+  dup pui16  call pnewline
+  dup pzstr  call pnewline
+  dup call zstr_len pui16 call pnewline
   mfree
   ret

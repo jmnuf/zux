@@ -6,6 +6,7 @@ typedef enum: byte_t {
 
   // Stack
   OP_CODE_PUSH, OP_CODE_DUP,
+  OP_CODE_SWAP,
 
   // Mathematics
   OP_CODE_ADD, OP_CODE_SUB,
@@ -29,7 +30,6 @@ typedef struct {
   union {
     struct { si16 exit_code; } halt;
     struct { si16 value; } push;
-    struct { ui16 addr; } pop;
     struct { ui16 addr; } jmp;
   } data;
 } Op_Code;
@@ -138,6 +138,23 @@ bool vm_stack_push(VMachine *vm, si16 value) {
   return true;
 }
 
+bool vm_stack_swap(VMachine *vm) {
+  if (vm_stack_count(vm) < 2) {
+    fprintf(stderr, "[ERROR] Stack Underflow: Attempting to do swap with %zu elements in the stack\n", vm_stack_count(vm));
+    return false;
+  }
+  si16 a = vm_stack_pop_si16(vm);
+  si16 b = vm_stack_pop_si16(vm);
+  if (!vm_stack_push(vm, a)) return false;
+  if (!vm_stack_push(vm, b)) return false;
+  return true;
+}
+
+bool vm_stack_drop(VMachine *vm) {
+  vm_stack_pop_si16(vm);
+  return true;
+}
+
 bool vm_add(VMachine *vm) {
   if (vm_stack_count(vm) < 2) return false;
   si16 b = vm_stack_pop_si16(vm);
@@ -230,6 +247,8 @@ const char *vm_opcode_name(Op_Code_Kind kind) {
     return "OP_CODE_PUSH";
   case OP_CODE_DUP:
     return "OP_CODE_DUP";
+  case OP_CODE_SWAP:
+    return "OP_CODE_SWAP";
   case OP_CODE_ADD:
     return "OP_CODE_ADD";
   case OP_CODE_SUB:
@@ -267,9 +286,9 @@ const char *vm_opcode_name(Op_Code_Kind kind) {
   return "INVALID_OP_CODE";
 }
 
-ui16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
-  ui16 result = 0;
-  uisz pc = 0;
+si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
+  si16 result = 0;
+  ui32 pc = 0;
 
   while (pc < ops_count) {
     const Op_Code inst = ops[pc++];
@@ -314,6 +333,13 @@ ui16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       if (!vm_stack_push(vm, value) | !vm_stack_push(vm, value)) {
         fprintf(stderr, "Failed to push duplicate to stack: %u\n", value);
         result = 139;
+        goto defer;
+      }
+    } break;
+
+    case OP_CODE_SWAP: {
+      if (!vm_stack_swap(vm)) {
+        result = 3;
         goto defer;
       }
     } break;

@@ -108,7 +108,7 @@ Token lexer_next(Lexer *l) {
         switch (c) {
         case 'n': c = '\n'; break;
         case 't': c = '\t'; break;
-        default: c = 0; break;
+        default: break;
         }
         ciao_sv_chop_left(&sv, 2);
       } else {
@@ -136,7 +136,7 @@ Token lexer_next(Lexer *l) {
       break;
     }
 
-    if (isalpha(*sv.data)) {
+    if (isalpha(*sv.data) || *sv.data == '_') {
       Loc end_loc = loc;
       loc.sv = sv;
       uisz len = 0;
