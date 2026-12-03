@@ -5,12 +5,33 @@
 
 Cmd cmd = {0};
 
+bool nobc__walk_delete_func(Nob_Walk_Entry entry);
+bool nobc_delete_folder(const char *file_path);
+
+bool nobc__walk_delete_func(Nob_Walk_Entry entry) {
+  return nob_delete_file(entry.path);
+}
+bool nobc_delete_folder(const char *folder_path) {
+  Nob_Log_Level l = minimal_log_level;
+  minimal_log_level = WARNING;
+  if (!nob_file_exists(folder_path)) goto fail;
+  if (!nob_walk_dir(folder_path, nobc__walk_delete_func, .post_order = true)) goto fail;
+  minimal_log_level = l;
+  nob_log(INFO, "Deleted folder: %s", folder_path);
+  return true;
+fail:
+  minimal_log_level = l;
+  return false;
+}
+
 void usage(const char *program_name) {
   printf("Usage: %s [FLAGS] [run [..RUN_ARGS]]\n", program_name);
   printf("    run        ---        Run built executable\n");
   printf("Flags:\n");
   printf("    -B         ---        Force re-building\n");
   printf("    -g         ---        Include debug information\n");
+  printf("    -C         ---        Delete build folder before building\n");
+  printf("    -T         ---        Generate etags TAGS file\n");
 }
 
 void cc_debug_info(Cmd *cmd) {
@@ -18,6 +39,7 @@ void cc_debug_info(Cmd *cmd) {
   cmd_append(cmd, "/DEBUG");
 #else
   cmd_append(cmd, "-ggdb");
+  cmd_append(cmd, "-fsanitize=address,undefined");
 #endif
 }
 
@@ -30,6 +52,7 @@ void etags(Cmd *cmd) {
   cmd_append(cmd, "./src/ciao.h");
   cmd_append(cmd, "./thirdparty/ciao_ca.h", "./thirdparty/ciao_strut.h", "./thirdparty/ciao_vista.h");
   cmd_append(cmd, "./thirdparty/dieq.h");
+  cmd_append(cmd, "./thirdparty/fantom-fview.h");
   cmd_append(cmd, "./nob.c", "./nob.h");
   if (needs_rebuild("TAGS", cmd->items + 3, cmd->count-3)) {
     cmd_run(cmd);
@@ -42,23 +65,15 @@ int main(int argc, char **argv) {
   NOB_GO_REBUILD_URSELF(argc, argv);
 
   bool should_run = false;
+  bool clean_build = false;
   bool force_rebuild = false;
   bool with_debug_info = false;
+  bool generate_tags = false;
   while (argc > 0) {
     const char *arg = shift(argv, argc);
 
-    if (strcmp(arg, "-B") == 0) {
-      force_rebuild = true;
-      continue;
-    }
-
-    if (strcmp(arg, "-g") == 0) {
-      with_debug_info = true;
-      continue;
-    }
-
     if (strcmp(arg, "-etags") == 0) {
-      etags(&cmd);
+      generate_tags = true;
       continue;
     }
 
@@ -66,11 +81,38 @@ int main(int argc, char **argv) {
       should_run = true;
       break;
     }
+
+    if (*arg == '-') { // I legit am writing the letters in upper case or lower case by whim not logic
+      size_t len = strlen(arg);
+      if (len == 1) continue;
+      shift(arg, len);
+      while (len) {
+        char f = shift(arg, len);
+        switch(f) {
+        case 'B':
+          force_rebuild = true;
+          break;
+        case 'g':
+          with_debug_info = true;
+          break;
+        case 'T':
+          generate_tags = true;
+          break;
+        case 'C':
+          clean_build = true;
+          break;
+        }
+      }
+      continue;
+    }
   }
 
+  if (generate_tags) etags(&cmd);
+
+  if (clean_build) nobc_delete_folder(BUILD_FOLDER);
   if (!mkdir_if_not_exists(BUILD_FOLDER)) return 1;
 
-  const char *output_path = BUILD_FOLDER"zux";
+  const char *output_path = BUILD_FOLDER"zuxc";
   const char *input_paths[] = {
     "./src/main.c",
     "./src/lexer.c",
@@ -82,16 +124,16 @@ int main(int argc, char **argv) {
     "./thirdparty/ciao_strut.h",
     "./thirdparty/ciao_vista.h",
     "./thirdparty/dieq.h",
+    "./thirdparty/fantom-fview.h",
   };
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (force_rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
     nob_cc(&cmd);
     nob_cc_flags(&cmd);
-    nob_cc_output(&cmd, BUILD_FOLDER"zux");
+    nob_cc_output(&cmd, output_path);
 
-    nob_cc_inputs(&cmd, "src/main.c");
-    nob_cc_inputs(&cmd, "-I.");
-    nob_cc_inputs(&cmd, "-I./thirdparty");
+    cmd_append(&cmd, "src/main.c");
+    cmd_append(&cmd, "-I.");
 
     if (with_debug_info) cc_debug_info(&cmd);
 

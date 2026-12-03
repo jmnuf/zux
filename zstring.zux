@@ -1,0 +1,25 @@
+// Helper functions for doing operations with zstrings (null terminated strings)
+
+// @destructive consumes inputs
+// @arg src null terminated string
+// @returns src_length length in bytes of the passed null terminated string
+:zstr_len              // expects stack: [ ptr_src ]
+  dup :_zstr_len_check // [ ptr_src, ptr_it ]
+  dup mload            // [ ptr_src, ptr_it, char ]
+  jz :_zstr_len_ret    // [ ptr_src, ptr_it ]
+  push 1 add           // [ ptr_src, ptr_it, 1 ] -> [ ptr_src, ptr_it ]
+  jmp :_zstr_len_check // [ ptr_src, ptr_it ]
+  :_zstr_len_ret       // [ ptr_src, ptr_it ]
+  swap sub             // [ ptr_it, ptr_src ] -> [ length ]
+  ret
+
+// @destructive consumes inputs
+// @arg src null terminated string to copy
+// @returns cpy src copy that's been allocated with malloc
+:zstr_dup           // [ ptr ]
+  dup call zstr_len // [ ptr_a, len ]
+  push 1 add        // [ ptr_a, len+1 ]
+  dup malloc        // [ ptr_a, len+1, ptr_b ]
+  halt 1 // rot     // [ len+1, ptr_b, ptr_a ]
+  // mcopy          // [ ptr_b ]
+  ret

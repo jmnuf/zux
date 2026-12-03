@@ -1,3 +1,5 @@
+#include "nob.h"
+#include "thirdparty/fantom-fview.h"
 
 typedef struct {
     uisz id;
@@ -13,6 +15,7 @@ typedef struct {
 } Patch_Request;
 
 typedef struct {
+  Ciao_Strut strings_buffer;
   Lexer *lexer;
 
   Ops ops;
@@ -20,6 +23,19 @@ typedef struct {
   CIAO_DynamicArray(Patch_Request) patches;
   uisz next_label_id;
 } Parser;
+
+char *parser_store_sv(Parser *p, Ciao_String_View sv) {
+  Ciao_Strut *st = &p->strings_buffer;
+  ciao_da_foreach(char, it, st) {
+    size_t i = st->items - it;
+    size_t n = st->len - i;
+    if (n < sv.len) break;
+    if (memcmp(it, sv.data, sv.len) != 0) continue;
+    return it;
+  }
+  if (!ciao_st_push_sv(st, sv)) return NULL;
+  return st->items + (st->len - sv.len);
+}
 
 Label *parser_get_label_by_name(Parser *p, Ciao_String_View name) {
   ciao_da_foreach(Label, it, &p->labels) {
@@ -46,11 +62,16 @@ Label *parser_add_label(Parser *p, uisz index, Ciao_String_View name) {
     }
   }
   if (p->labels.len == UI16_MAX) return NULL;
+  const char *data = parser_store_sv(p, name);
+  if (!data) return NULL;
   if (!ciao_da_push(&p->labels, label)) return NULL;
   Label *pLabel = ciao_da_last(&p->labels);
   pLabel->id = p->next_label_id++;
+  pLabel->name.data = data;
   return pLabel;
 }
+
+bool parser_parse_and_backpatch(Parser *p);
 
 bool parser_step(Parser *p, bool *done) {
   Ops *ops = &p->ops;
@@ -61,6 +82,7 @@ bool parser_step(Parser *p, bool *done) {
     *done = true;
     return true;
   }
+
   if (ops->len > UI32_MAX) {
     fprintf(stderr, "Too many instructions to compile onto the running system\n");
     return false;
@@ -75,6 +97,47 @@ bool parser_step(Parser *p, bool *done) {
   case TOK_COMMA:
     // fprintf(stderr, "%s:%zu:%zu:"" [ERROR] Unexpected ',' while looking for a command\n", t.loc.file_path, t.loc.row, t.loc.col);
     fprintf(stderr, Loc_Fmt" [ERROR] Unexpected ',' while looking for a command\n", Loc_Arg(t.loc));
+    return false;
+
+  case TOK_MACRO:
+    if (ciao_sv_eq(t.ident, svz("import"))) {
+      if (!lexer_expect_next_one(l, TOK_STRING, &t)) return false;
+      // TODO: We need to store what files we have read and then do nothing if we have read it
+      // if (!ciao_st_push_sv(sbuf, t.ident)) {
+      //   fputs("[ERROR] Ran out memory\n", stderr);
+      //   return false;
+      // }
+      Lexer *stored_l = l;
+      Lexer  import_l = {0};
+      Parser import_p = *p;
+      import_p.lexer = &import_l;
+      FFV_File import_file;
+      size_t save_point = nob_temp_save();
+      import_file.path = nob_temp_sv_to_cstr(nob_sv_from_parts(t.ident.data, t.ident.len));
+
+      if (!ffv_read_file(import_file.path, &import_file, NULL)) {
+        fprintf(stderr, Loc_Fmt" [ERROR] Failed to import file: %s\n", Loc_Arg(t.loc), import_file.path);
+        nob_temp_rewind(save_point);
+        return false;
+      }
+
+      lexer_init(import_p.lexer, import_file.path, import_file.data, import_file.len);
+
+      if (!parser_parse_and_backpatch(&import_p)) {
+        fprintf(stderr, Loc_Fmt" [ERROR] Failed to parse file: %s\n", Loc_Arg(t.loc), import_file.path);
+        ffv_close_read(&import_file);
+        nob_temp_rewind(save_point);
+        l = stored_l;
+        return false;
+      }
+
+      ffv_close_read(&import_file);
+      nob_temp_rewind(save_point);
+      *p = import_p;
+      p->lexer = stored_l;
+      return true;
+    }
+    fprintf(stderr, Loc_Fmt" [ERROR] Unknown macro "CIAO_SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
     return false;
 
   case TOK_LABEL: {

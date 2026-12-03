@@ -2,18 +2,7 @@ call :_start
 quit
 
 :pnewline
-  push '\n
-  pchar
-  ret
-
-:zstr_len              // expects stack: [ ptr_src ]
-  dup :_zstr_len_check // [ ptr_src, ptr_it ]
-  dup mload            // [ ptr_src, ptr_it, char ]
-  jz :_zstr_len_ret    // [ ptr_src, ptr_it ]
-  push 1 add           // [ ptr_src, ptr_it, 1 ] -> [ ptr_src, ptr_it ]
-  jmp :_zstr_len_check // [ ptr_src, ptr_it ]
-  :_zstr_len_ret       // [ ptr_src, ptr_it ]
-  swap sub             // [ ptr_it, ptr_src ] -> [ length ]
+  push '\n pchar
   ret
 
 :alloc_hello_zstr
@@ -51,8 +40,10 @@ quit
 
 :_start
   call alloc_hello_zstr
-  dup pui16 call pnewline
+  dup pptr call pnewline
   dup pzstr call pnewline
   dup call zstr_len pui16 call pnewline
   mfree
   ret
+
+@import `zstring.zux'

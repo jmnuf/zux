@@ -16,6 +16,7 @@ typedef enum {
   TOK_LABEL,
   TOK_INTEGER,
   TOK_STRING,
+  TOK_MACRO,
   TOK_UNKNOWN,
 } Token_Kind;
 
@@ -136,7 +137,7 @@ Token lexer_next(Lexer *l) {
       t.loc = loc;
       t.string.data = sv.data + 1;
       t.string.len = len > 0 ? len - 1 : len;
-      ciao_sv_chop_left(&sv, len);
+      ciao_sv_chop_left(&sv, len + 1);
       l->loc = end_loc;
       break;
     }
@@ -162,11 +163,28 @@ Token lexer_next(Lexer *l) {
       Loc end_loc = loc;
       loc.sv = sv;
       uisz len = 0;
-      while (isalnum(sv.data[len]) || sv.data[len] == '_') {
+      while (len < sv.len && (isalnum(sv.data[len]) || sv.data[len] == '_')) {
         end_loc.col++;
         len++;
       }
       t.kind = TOK_IDENT;
+      t.loc = loc;
+      t.ident = ciao_sv_from_parts(sv.data, len);
+      ciao_sv_chop_left(&sv, len);
+      l->loc = end_loc;
+      break;
+    }
+
+    if (*sv.data == '@') {
+      Loc end_loc = loc;
+      ciao_sv_chop_left(&sv, 1);
+      loc.sv = sv;
+      uisz len = 0;
+      while (len < sv.len && ((len == 0 ? isalpha(sv.data[len]) : isalnum(sv.data[len])) || sv.data[len] == '_')) {
+        end_loc.col++;
+        len++;
+      }
+      t.kind = TOK_MACRO;
       t.loc = loc;
       t.ident = ciao_sv_from_parts(sv.data, len);
       ciao_sv_chop_left(&sv, len);
@@ -179,7 +197,7 @@ Token lexer_next(Lexer *l) {
       ciao_sv_chop_left(&sv, 1);
       loc.sv = sv;
       uisz len = 0;
-      while (sv.data[len] == '_' || (len == 0 ? isalpha(*sv.data) : isalnum(sv.data[len]))) {
+      while (len < sv.len && (sv.data[len] == '_' || (len == 0 ? isalpha(*sv.data) : isalnum(sv.data[len])))) {
         end_loc.col++;
         len++;
       }

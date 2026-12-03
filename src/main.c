@@ -64,6 +64,7 @@ defer:
   *ops = p.ops;
   ciao_da_free(&p.labels);
   ciao_da_free(&p.patches);
+  ciao_da_free(&p.strings_buffer);
   return result;
 }
 
@@ -228,33 +229,37 @@ int main(int argc, char **argv) {
 
   String_Builder sb = {0};
   Ops ops = {0};
+  int result = 0;
   switch (action.kind) {
   case ACTION_NOOP:
     nob_log(ERROR, "No command provided");
     print_usage();
-    return 1;
+    return_defer(1);
 
   case ACTION_COMPILE:
-    if (!parse_program(&sb, action.compile.input_path, &ops)) return 1;
+    if (!parse_program(&sb, action.compile.input_path, &ops)) return_defer(1);
     if (action.compile.output_path) {
-      if (!write_bytecode_file(&sb, action.compile.output_path, &ops)) return 1;
+      if (!write_bytecode_file(&sb, action.compile.output_path, &ops)) return_defer(1);
     } else {
       nob_log(WARNING, "No output file provided so no output was generated");
     }
     break;
 
   case ACTION_INTERPRET:
-    if (!parse_program(&sb, action.interpret.input_path, &ops)) return 1;
+    if (!parse_program(&sb, action.interpret.input_path, &ops)) return_defer(1);
     vm_setup(&vm);
-    return vm_exec(&vm, ops.items, ops.len);
+    return_defer(vm_exec(&vm, ops.items, ops.len));
 
   case ACTION_RUN:
     if (!read_bytecode_file(&sb, action.run.input_path, &ops)) return 1;
     vm_setup(&vm);
-    return vm_exec(&vm, ops.items, ops.len);
+    return_defer(vm_exec(&vm, ops.items, ops.len));
   }
 
-  return 0;
+defer:
+  if (sb.items) free(sb.items);
+  ciao_da_free(&ops);
+  return result;
 }
 
 #define NOB_IMPLEMENTATION
@@ -264,4 +269,7 @@ int main(int argc, char **argv) {
 #include "ciao.h"
 
 #define DIEQ_IMPLEMENTATION
-#include "dieq.h"
+#include "thirdparty/dieq.h"
+
+#define FANTOM_FVIEW_IMPLEMENTATION
+#include "thirdparty/fantom-fview.h"

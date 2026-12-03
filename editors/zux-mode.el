@@ -30,6 +30,7 @@
 
 (defcustom zux-keywords
   '("halt" "quit"
+    "import"
     "jmp" "jnz" "jz"
     "call" "ret"
     "push" "dup" "swap"
