@@ -51,8 +51,8 @@ quit
 
 :_start
   call alloc_hello_zstr
-  dup pui16  call pnewline
-  dup pzstr  call pnewline
+  dup pui16 call pnewline
+  dup pzstr call pnewline
   dup call zstr_len pui16 call pnewline
   mfree
   ret

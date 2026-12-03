@@ -66,6 +66,11 @@ bool parser_step(Parser *p, bool *done) {
     return false;
   }
 
+  if (t.kind == TOK_UNKNOWN && t.unknown == '#') {
+    t.kind = TOK_IDENT;
+    t.ident = svz("call");
+  }
+
   switch (t.kind) {
   case TOK_COMMA:
     // fprintf(stderr, "%s:%zu:%zu:"" [ERROR] Unexpected ',' while looking for a command\n", t.loc.file_path, t.loc.row, t.loc.col);
@@ -224,6 +229,7 @@ bool parser_step(Parser *p, bool *done) {
     return false;
 
   case TOK_INTEGER:
+  case TOK_STRING:
     fprintf(stderr, Loc_Fmt" [WARN] Free-standing %s is ignored.\n", Loc_Arg(t.loc), token_kind_name(t.kind));
     return true;
 

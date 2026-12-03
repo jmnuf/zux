@@ -15,6 +15,7 @@ typedef enum {
   TOK_IDENT = 256,
   TOK_LABEL,
   TOK_INTEGER,
+  TOK_STRING,
   TOK_UNKNOWN,
 } Token_Kind;
 
@@ -23,6 +24,7 @@ typedef struct {
   Loc loc;
   union {
     Ciao_String_View ident;
+    Ciao_String_View string;
     ui16 integer;
     char unknown;
   };
@@ -46,8 +48,11 @@ static inline const char *token_kind_name(Token_Kind kind) {
     return "Identifier";
   case TOK_LABEL:
     return "Label";
+
   case TOK_INTEGER:
     return "Integer";
+  case TOK_STRING:
+    return "String";
 
   default:
     return "Unknown";
@@ -116,6 +121,23 @@ Token lexer_next(Lexer *l) {
       }
       t.integer = (ui16)c;
       loc = end_loc;
+      break;
+    }
+
+    if (*sv.data == '`') {
+      Loc end_loc = loc;
+      loc.sv = sv;
+      uisz len = 0;
+      while (len < sv.len && sv.data[len] != '\'') {
+        end_loc.col++;
+        len++;
+      }
+      t.kind = TOK_STRING;
+      t.loc = loc;
+      t.string.data = sv.data + 1;
+      t.string.len = len > 0 ? len - 1 : len;
+      ciao_sv_chop_left(&sv, len);
+      l->loc = end_loc;
       break;
     }
 
