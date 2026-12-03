@@ -37,13 +37,20 @@ quit
   push 0 msave
   ret
 
-
 :_start
   call alloc_hello_zstr
   dup pptr call pnewline
   dup pzstr call pnewline
   dup call zstr_len pui16 call pnewline
-  mfree
+  dup                       // [ ptr ] -> [ ptr, ptr ]
+  call alloc_hello_zstr dup // [ ptr, ptr ] -> [ ptra, ptraa, ptrb, ptrbb ]
+  brot                      // [ ptra, ptrb, ptrbb, ptraa ]
+  push 0 push '  push '- push '< push '  push 'p push 'm push 'c call print_stack_zstr 
+  call zstr_cmp             // [ ptra, ptrb, 1|0 ]
+  psi16 call pnewline
+
+  :_start_cleanup           // [ ptr, ptr ]
+  mfree mfree
   ret
 
 @import `zstring.zux'
