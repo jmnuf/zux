@@ -355,6 +355,7 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       }
     } break;
 
+    // [ a, b, c ] -> [ c, a, b ]
     case OP_CODE_FORWARD_ROT: {
       if (vm_stack_count(vm) < 3) {
         result = 3;
@@ -368,6 +369,7 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       vm_stack_push(vm, c);
     } break;
 
+    // [ a, b, c ] -> [ b, c, a ]
     case OP_CODE_BACKWARD_ROT: {
       if (vm_stack_count(vm) < 3) {
         result = 3;
