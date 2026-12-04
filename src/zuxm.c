@@ -6,6 +6,7 @@
 #include "ciao.h"
 #include "vm.c"
 #include "thirdparty/fantom-fview.h"
+#include "thirdparty/libffi.h"
 
 #ifndef return_defer
 #  define return_defer(v) do { result = (v); goto defer; } while (0)

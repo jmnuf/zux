@@ -1,0 +1,26 @@
+call _main
+quit
+
+// Imports
+@import `zstring.zux'
+
+// Functions
+:define_raylib_ffi
+  ffi_open   `raylib'
+  ffi_define `raylib.InitWindow'  3 int int zstr void
+  ffi_define `raylib.WindowShouldClose' 0 int
+  ffi_define `raylib.CloseWindow' 0 void
+  ret
+
+:_main
+  call define_raylib_ffi
+  @zstrc `Hello From Zx!' push 1 add call zstr_alloc
+  push 800 push 600 brot // -> [ 800, 600, zstr ]
+  ffi_call `raylib.InitWindow'
+  :_main_game_loop
+  ffi_call `raylib.WindowShouldClose'
+  jnz _main_close_window
+  jmp _main_game_loop
+  :_main_close_window
+  ffi_call `raylib.CloseWindow'
+  ret

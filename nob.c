@@ -196,7 +196,11 @@ bool build_zuxm(Cmd *cmd, Flags flags) {
       if (nob_sv_ends_with_cstr(sv_from_cstr(input_paths[i]), ".h")) continue;
       cmd_append(cmd, input_paths[i]);
     }
+
+    cmd_append(cmd, "./thirdparty/libffi-3.5.2/x86_64-pc-linux-gnu/lib/libffi.a");
+
     cmd_append(cmd, "-I.");
+    cmd_append(cmd, "-I./thirdparty/libffi-3.5.2/x86_64-pc-linux-gnu/include/");
 
     if (flags.debug) cc_debug_info(cmd);
     if (flags.optimize) cmd_append(cmd, "-O3");
