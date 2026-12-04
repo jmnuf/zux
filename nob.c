@@ -35,24 +35,30 @@ void usage(const char *program_name) {
 }
 
 void cc_debug_info(Cmd *cmd) {
-#if defined(_MSC_VER) && !defined(__clang__)
-  cmd_append(cmd, "/DEBUG");
-#else
   cmd_append(cmd, "-ggdb");
   cmd_append(cmd, "-fsanitize=address,undefined");
-#endif
 }
+
+const char *input_paths[] = {
+  "./src/main.c",
+  "./src/lexer.c",
+  "./src/parsing.c",
+  "./src/ints.h",
+  "./src/vm.c",
+  "./src/ciao.h",
+  "./thirdparty/ciao_ca.h",
+  "./thirdparty/ciao_strut.h",
+  "./thirdparty/ciao_vista.h",
+  "./thirdparty/dieq.h",
+  "./thirdparty/fantom-fview.h",
+};
+size_t input_paths_count = ARRAY_LEN(input_paths);
 
 void etags(Cmd *cmd) {
   cmd_append(cmd, "etags", "-o", "TAGS");
-  cmd_append(cmd, "./src/ints.h");
-  cmd_append(cmd, "./src/lexer.c", "./src/parsing.c");
-  cmd_append(cmd, "./src/vm.c");
-  cmd_append(cmd, "./src/main.c");
-  cmd_append(cmd, "./src/ciao.h");
-  cmd_append(cmd, "./thirdparty/ciao_ca.h", "./thirdparty/ciao_strut.h", "./thirdparty/ciao_vista.h");
-  cmd_append(cmd, "./thirdparty/dieq.h");
-  cmd_append(cmd, "./thirdparty/fantom-fview.h");
+  for (size_t i = 0; i < input_paths_count; ++i) {
+    cmd_append(cmd, input_paths[i]);
+  }
   cmd_append(cmd, "./nob.c", "./nob.h");
   if (needs_rebuild("TAGS", cmd->items + 3, cmd->count-3)) {
     cmd_run(cmd);
@@ -69,6 +75,7 @@ int main(int argc, char **argv) {
   bool force_rebuild = false;
   bool with_debug_info = false;
   bool generate_tags = false;
+  bool with_optimizations = false;
   while (argc > 0) {
     const char *arg = shift(argv, argc);
 
@@ -89,7 +96,7 @@ int main(int argc, char **argv) {
       while (len) {
         char f = shift(arg, len);
         switch(f) {
-        case 'B':
+        case 'b':
           force_rebuild = true;
           break;
         case 'g':
@@ -101,6 +108,11 @@ int main(int argc, char **argv) {
         case 'C':
           clean_build = true;
           break;
+        case 'O':
+          with_optimizations = true;
+          break;
+        default:
+          nob_log(WARNING, "Unknown flag ignored: %c", f);
         }
       }
       continue;
@@ -112,30 +124,20 @@ int main(int argc, char **argv) {
   if (clean_build) nobc_delete_folder(BUILD_FOLDER);
   if (!mkdir_if_not_exists(BUILD_FOLDER)) return 1;
 
-  const char *output_path = BUILD_FOLDER"zuxc";
-  const char *input_paths[] = {
-    "./src/main.c",
-    "./src/lexer.c",
-    "./src/parsing.c",
-    "./src/ints.h",
-    "./src/vm.c",
-    "./src/ciao.h",
-    "./thirdparty/ciao_ca.h",
-    "./thirdparty/ciao_strut.h",
-    "./thirdparty/ciao_vista.h",
-    "./thirdparty/dieq.h",
-    "./thirdparty/fantom-fview.h",
-  };
-  size_t input_paths_count = ARRAY_LEN(input_paths);
+  const char *output_path = BUILD_FOLDER"zx";
+  if (with_debug_info) output_path = temp_sprintf("%s-dbg", output_path);
+  if (with_optimizations) output_path = temp_sprintf("%s-optimized", output_path);
+  if (!with_debug_info && !with_optimizations) output_path = temp_sprintf("%s-dev", output_path);
   if (force_rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
-    nob_cc(&cmd);
-    nob_cc_flags(&cmd);
-    nob_cc_output(&cmd, output_path);
+    cmd_append(&cmd, "cc");
+    cmd_append(&cmd, "-Wall", "-Wextra");
+    cmd_append(&cmd, "-o", output_path);
 
     cmd_append(&cmd, "src/main.c");
     cmd_append(&cmd, "-I.");
 
     if (with_debug_info) cc_debug_info(&cmd);
+    if (with_optimizations) cmd_append(&cmd, "-O3");
 
     if (!cmd_run(&cmd)) return 1;
   }
@@ -147,7 +149,6 @@ int main(int argc, char **argv) {
       cmd_append(&cmd, argv[i]);
     }
 
-    // if (!cmd_run(&cmd)) return 1;
     cmd_run(&cmd);
   }
 
