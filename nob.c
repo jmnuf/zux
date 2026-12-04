@@ -48,7 +48,8 @@ void cc_debug_info(Cmd *cmd) {
 }
 
 const char *input_paths[] = {
-  "./src/main.c",
+  "./src/zuxc.c",
+  "./src/zuxm.c",
   "./src/lexer.c",
   "./src/parsing.c",
   "./src/ints.h",
@@ -83,7 +84,7 @@ const char *generate_output_path(const char *base_name, Flags flags) {
   return output_path;
 }
 
-bool build_lexer_obj(Cmd *cmd, Flags flags) {
+bool build_lexer_obj(Cmd *cmd, Procs *procs, Flags flags) {
   const char *output_path = BUILD_FOLDER"lexer.o";
   const char *input_paths[] = {
     "./src/lexer.c",
@@ -101,13 +102,13 @@ bool build_lexer_obj(Cmd *cmd, Flags flags) {
     cmd_append(cmd, "./src/lexer.c");
     cmd_append(cmd, "-I.");
     cmd_append(cmd, "-O3");
-    if (!cmd_run(cmd)) return false;
+    if (!cmd_run(cmd, .async = procs)) return false;
   }
   nob_log(INFO, "Unit %s is up to date", output_path);
   return true;
 }
 
-bool build_parser_obj(Cmd *cmd, Flags flags) {
+bool build_parser_obj(Cmd *cmd, Procs *procs, Flags flags) {
   const char *output_path = BUILD_FOLDER"parser.o";
   const char *input_paths[] = {
     "./src/parsing.c",
@@ -130,13 +131,13 @@ bool build_parser_obj(Cmd *cmd, Flags flags) {
     cmd_append(cmd, "./src/parsing.c");
     cmd_append(cmd, "-I.");
     cmd_append(cmd, "-O3");
-    if (!cmd_run(cmd)) return false;
+    if (!cmd_run(cmd, .async = procs)) return false;
   }
   nob_log(INFO, "Unit %s is up to date", output_path);
   return true;
 }
 
-bool build_zuxc(Cmd *cmd, Flags flags) {
+bool build_zuxc(Cmd *cmd, Procs *procs, Flags flags) {
   const char *output_path = generate_output_path("zuxc", flags);
   const char *input_paths[] = {
     "./src/zuxc.c",
@@ -174,7 +175,7 @@ bool build_zuxc(Cmd *cmd, Flags flags) {
   return true;
 }
 
-bool build_zuxm(Cmd *cmd, Flags flags) {
+bool build_zuxm(Cmd *cmd, Procs *procs, Flags flags) {
   const char *output_path = generate_output_path("zuxm", flags);
   const char *input_paths[] = {
     "./src/zuxm.c",
@@ -201,14 +202,14 @@ bool build_zuxm(Cmd *cmd, Flags flags) {
     if (flags.debug) cc_debug_info(cmd);
     if (flags.optimize) cmd_append(cmd, "-O3");
 
-    if (!cmd_run(cmd)) return false;
+    if (!cmd_run(cmd, .async = procs)) return false;
   }
   nob_log(INFO, "Unit %s is up to date", output_path);
   
   return true;
 }
 
-bool build_zuxa(Cmd *cmd, Flags flags) {
+bool build_zuxa(Cmd *cmd, Procs *procs, Flags flags) {
   const char *output_path = generate_output_path("zuxa", flags);
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
     cmd_append(cmd, "cc");
@@ -221,7 +222,7 @@ bool build_zuxa(Cmd *cmd, Flags flags) {
     if (flags.debug) cc_debug_info(cmd);
     if (flags.optimize) cmd_append(cmd, "-O3");
 
-    if (!cmd_run(cmd)) return false;
+    if (!cmd_run(cmd, .async = procs)) return false;
   }
 
   nob_log(INFO, "Unit %s is up to date", output_path);
@@ -234,6 +235,8 @@ int main(int argc, char **argv) {
   const char *program_name = shift(argv, argc);
   bool should_run = false;
   Flags flags = {0};
+  Procs _procs = {0};
+  Procs *procs = NULL;
   const char *run_program = NULL;
   while (argc > 0) {
     const char *arg = shift(argv, argc);
@@ -275,6 +278,9 @@ int main(int argc, char **argv) {
         case 'O':
           flags.optimize = true;
           break;
+        case 'a':
+          procs = &_procs;
+          break;
         default:
           nob_log(WARNING, "Unknown flag ignored: %c", f);
         }
@@ -288,10 +294,13 @@ int main(int argc, char **argv) {
   if (flags.clean_build) nobc_delete_folder(BUILD_FOLDER);
   if (!mkdir_if_not_exists(BUILD_FOLDER)) return 1;
 
-  if (!build_lexer_obj(&cmd, flags)) return 1;
-  if (!build_parser_obj(&cmd, flags)) return 1;
-  if (!build_zuxc(&cmd, flags)) return 1;
-  if (!build_zuxm(&cmd, flags)) return 1;
+  if (!build_lexer_obj(&cmd, procs, flags)) return 1;
+  if (!build_parser_obj(&cmd, procs, flags)) return 1;
+  if (procs && !procs_wait_and_reset(procs)) return 1;
+
+  if (!build_zuxc(&cmd, procs, flags)) return 1;
+  if (!build_zuxm(&cmd, procs, flags)) return 1;
+  if (procs && !procs_wait_and_reset(procs)) return 1;
 
   if (should_run) {
     const char *output_path = generate_output_path(run_program, flags);
