@@ -1,10 +1,5 @@
 // Helper functions for doing operations with zstrings (null terminated strings)
 
-:drop
-  jz __drop
-  :__drop
-  ret
-
 // @destructive consumes inputs
 // @arg src null terminated string
 // @returns src_length length in bytes of the passed null terminated string
@@ -48,12 +43,12 @@
     push 1 add swap    // [ char_b, ptr_a, ptr_b ] -> [ char_b, ptr_b, ptr_a ]
     push 1 add brot    // [ char_b, ptr_b, ptr_a ] -> [ ptr_b, ptr_a, char_b ]
     jnz _zstr_cmp_check  // [ ptr, ptr ]
-    call drop call drop // [ ]
+    drop drop // [ ]
     push 1
     ret
 
   :_zstr_cmp_diff    // [ ptr, ptr ]
-    call drop call drop
+    drop drop
     push 0
     ret
   
@@ -70,7 +65,7 @@
   swap push 1 add       // [ ..., ptr, char, it_ptr ] -> [ ..., ptr, char, it_ptr, 1 ] -> [ ..., ptr, char, it_ptr ]
   swap                  // [ ..., ptr, it_ptr, char ]
   jnz :_zstr_alloc_loop // [ ..., ptr, it_ptr ]
-  call drop             // [ ptr ]
+  drop                  // [ ptr ]
   :_zstr_alloc_ret      // [ 0 | ptr ]
   ret
 
@@ -79,5 +74,5 @@
   pchar
   jmp print_stack_zstr
   :_print_stack_zstr_ret
-  call drop
+  drop
   ret

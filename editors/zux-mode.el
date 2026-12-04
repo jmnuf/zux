@@ -34,7 +34,7 @@
     "jmp" "jnz" "jz"
     "call" "ret"
     "push" "dup" "swap"
-    "frot" "brot"
+    "frot" "brot" "drop"
     "add" "sub" "mlt" "div")
   "Keywords recognized by `zux-mode'.
 

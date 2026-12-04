@@ -195,6 +195,8 @@ const char *vm_opcode_name(Op_Code_Kind kind) {
     return "OP_CODE_FORWARD_ROT";
   case OP_CODE_BACKWARD_ROT:
     return "OP_CODE_BACKWARD_ROT";
+  case OP_CODE_DROP:
+    return "OP_CODE_DROP";
   case OP_CODE_ADD:
     return "OP_CODE_ADD";
   case OP_CODE_SUB:
@@ -321,6 +323,10 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       vm_stack_push(vm, c);
       vm_stack_push(vm, a);
     } break;
+
+    case OP_CODE_DROP:
+      vm_stack_drop(vm);
+      break;
 
     case OP_CODE_ADD:
       if (!vm_add(vm)) {

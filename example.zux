@@ -1,5 +1,11 @@
-call :_start
+// Execution
+call :main
 quit
+
+// Imports
+@import `zstring.zux'
+
+// Functions
 
 :pnewline
   push '\n pchar
@@ -33,9 +39,6 @@ quit
   push 1 sub
   call pbool
   call pnewline
-
-  :_start_cleanup           // [ ptr, ptr ]
   mfree mfree
   ret
 
-@import `zstring.zux'
