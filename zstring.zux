@@ -35,7 +35,7 @@
   dup call zstr_len  // [ ptr_b, len_b, ptr_a, len_b ]
   brot               // [ ptr_b, ptr_a, len_b, len_a ]
   sub                // [ ptr_b, ptr_a, len_diff ]
-  jnz _zstr_cmp_diff // [ ptr_b, ptr_a ]
+  jnz _zstr_cmp_diff // [ ptr, ptr ]
   :_zstr_cmp_check
     dup mload        // [ ptr_b, ptr_a, char_a ]
     brot             // [ ptr_a, char_a, ptr_b ]
@@ -44,6 +44,9 @@
     sub              // [ ptr_a, ptr_b, char_diff ]
     jnz _zstr_cmp_diff // [ ptr_a, ptr_b ]
     dup mload          // [ ptr_a, ptr_b, char_b ]
+    frot               // [ char_b, ptr_a, ptr_b ]
+    push 1 add swap    // [ char_b, ptr_a, ptr_b ] -> [ char_b, ptr_b, ptr_a ]
+    push 1 add brot    // [ char_b, ptr_b, ptr_a ] -> [ ptr_b, ptr_a, char_b ]
     jnz _zstr_cmp_check  // [ ptr, ptr ]
     call drop call drop // [ ]
     push 1
@@ -64,6 +67,8 @@
   brot                  // [ ..., ptr, it_ptr, it_ptr, char ]
   dup frot              // [ ..., ptr, it_ptr, it_ptr, char, char ] -> [ ..., ptr, it_ptr, char, it_ptr, char ]
   msave                 // [ ..., ptr, it_ptr, char ]
+  swap push 1 add       // [ ..., ptr, char, it_ptr ] -> [ ..., ptr, char, it_ptr, 1 ] -> [ ..., ptr, char, it_ptr ]
+  swap                  // [ ..., ptr, it_ptr, char ]
   jnz :_zstr_alloc_loop // [ ..., ptr, it_ptr ]
   call drop             // [ ptr ]
   :_zstr_alloc_ret      // [ 0 | ptr ]
@@ -74,4 +79,5 @@
   pchar
   jmp print_stack_zstr
   :_print_stack_zstr_ret
+  call drop
   ret
