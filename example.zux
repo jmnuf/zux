@@ -6,35 +6,17 @@ quit
   ret
 
 :alloc_hello_zstr
-  push 14 malloc
-  dup push 0 add
-  push 'H msave
-  dup push 1 add
-  push 'e msave
-  dup push 2 add
-  push 'l msave
-  dup push 3 add
-  push 'l msave
-  dup push 4 add
-  push 'o msave
-  dup push 5 add
-  push ', msave
-  dup push 6 add
-  push '  msave
-  dup push 7 add
-  push 'S msave
-  dup push 8 add
-  push 'e msave
-  dup push 9 add
-  push 'a msave
-  dup push 10 add
-  push 'm msave
-  dup push 11 add
-  push 'e msave
-  dup push 12 add
-  push 'n msave
-  dup push 13 add
-  push 0 msave
+  @zstrc `Hello, Seamen!'
+  push 1 add
+  call zstr_alloc
+  ret
+
+:pbool // [ si16 ]
+  jz __pbool_false
+  @zstr `true' call print_stack_zstr
+  ret
+  :__pbool_false
+  @zstr `false' call print_stack_zstr
   ret
 
 :_start
@@ -45,9 +27,12 @@ quit
   dup                       // [ ptr ] -> [ ptr, ptr ]
   call alloc_hello_zstr dup // [ ptr, ptr ] -> [ ptra, ptraa, ptrb, ptrbb ]
   brot                      // [ ptra, ptrb, ptrbb, ptraa ]
-  push 0 push '  push '- push '< push '  push 'p push 'm push 'c call print_stack_zstr 
+  // @zstrc `equal <- ' push 1 add call zstr_alloc dup pzstr mfree // Alternate way to print the string too:
+  @zstr `equal <- ' call print_stack_zstr
   call zstr_cmp             // [ ptra, ptrb, 1|0 ]
-  psi16 call pnewline
+  push 1 sub
+  call pbool
+  call pnewline
 
   :_start_cleanup           // [ ptr, ptr ]
   mfree mfree

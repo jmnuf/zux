@@ -100,6 +100,31 @@ bool parser_step(Parser *p, bool *done) {
     return false;
 
   case TOK_MACRO:
+    if (ciao_sv_eq(t.ident, svz("zstr")) || ciao_sv_eq(t.ident, svz("zstrc"))) {
+      bool push_count = ciao_sv_eq(t.ident, svz("zstrc"));
+      if (!lexer_expect_next_one(l, TOK_STRING, &t)) return false;
+      Op_Code op;
+      Ciao_String_View v = t.ident;
+
+      op = (Op_Code){ .kind = OP_CODE_PUSH, .data.push.value = 0 };
+      if (v.len == 0) {
+        if (push_count) ciao_da_push(ops, op);
+        return ciao_da_push(ops, op);
+      }
+
+      bool last_add_res = ciao_da_push(ops, op);
+      for (size_t i = v.len; i > 0; --i) {
+        size_t index = i - 1;
+        char c = v.data[index];
+        op = (Op_Code){ .kind = OP_CODE_PUSH, .data.push.value = c };
+        last_add_res = ciao_da_push(ops, op);
+        if (!last_add_res) return false;
+      }
+      if (!push_count) return last_add_res;
+      op = (Op_Code){ .kind = OP_CODE_PUSH, .data.push.value = v.len };
+      return ciao_da_push(ops, op);
+    }
+
     if (ciao_sv_eq(t.ident, svz("import"))) {
       if (!lexer_expect_next_one(l, TOK_STRING, &t)) return false;
       // TODO: We need to store what files we have read and then do nothing if we have read it
