@@ -1,9 +1,18 @@
 # Zux
 
-Simple interpreter that really can't do anything.
+Simple bytecode interpreter that is still doesn't have a set format down and will break in future updates while building it.
 
-I don't think I'll be doing anything with this, this was just a random thought I had and I decided to write it out.
+The name is actually from the phonetic sounds from the english word "sucks" as it was initially just a random 12am thought that wasn't made to go anywhere. It today has gone further than initially planned and I'm rather happy with how it's shaping and I am still not going to be super strict in it's process. I want to be able to do certain things with this and so it will progress to a certain degree and the aim is to eventually be able to open a Raylib window.
 
-No this was not vibe coded with AI, it's just human made slop.
+This was not vibe coded with AI, it's just human slop of decent quality.
 
-Granted it's not an absolutely terrible start for a very simplistic VM I guess, IDK I just had a scratch to write this out from a random 12am thought and so I did.
+## Usage
+
+Uses the [nob.h](https://github.com/tsoding/nob.h) build system so you must bootstrap it first to use it.
+```shell
+$ cc -o nob nob.c
+$ ./nob -O run zuxc example.zux build/example.bzx
+$ ./nob run zuxm build/example.bzx
+```
+
+Nob builds 2 executables which are `zuxc` and `zuxm` (with a suffix saying the build type) whic are the compiler and runner respectively. The compiler generates bytecode based on zux script files which follow a simple mesh of assembly labels/jumps with stack based language features. You can explore the example.zux for a view of the language.
