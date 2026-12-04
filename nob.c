@@ -3,6 +3,14 @@
 
 #define BUILD_FOLDER "./build/"
 
+typedef struct {
+  bool clean_build;
+  bool rebuild;
+  bool debug;
+  bool etags;
+  bool optimize;
+} Flags;
+
 Cmd cmd = {0};
 
 bool nobc__walk_delete_func(Nob_Walk_Entry entry);
@@ -24,9 +32,9 @@ fail:
   return false;
 }
 
-void usage(const char *program_name) {
-  printf("Usage: %s [FLAGS] [run [..RUN_ARGS]]\n", program_name);
-  printf("    run        ---        Run built executable\n");
+void print_usage(const char *program_name) {
+  printf("Usage: %s [FLAGS] [run <program> [..RUN_ARGS]]\n", program_name);
+  printf("    run        ---        Run one of the built executables, zuxc to compile and zuxm to run compiled bytecode\n");
   printf("Flags:\n");
   printf("    -B         ---        Force re-building\n");
   printf("    -g         ---        Include debug information\n");
@@ -67,25 +75,181 @@ void etags(Cmd *cmd) {
   }
 }
 
+const char *generate_output_path(const char *base_name, Flags flags) {
+  const char *output_path = output_path = temp_sprintf(BUILD_FOLDER"%s", base_name);
+  if (flags.debug) output_path = temp_sprintf("%s-dbg", output_path);
+  if (flags.optimize) output_path = temp_sprintf("%s-optimized", output_path);
+  if (!flags.debug && !flags.optimize) output_path = temp_sprintf("%s-dev", output_path);
+  return output_path;
+}
+
+bool build_lexer_obj(Cmd *cmd, Flags flags) {
+  const char *output_path = BUILD_FOLDER"lexer.o";
+  const char *input_paths[] = {
+    "./src/lexer.c",
+    "./src/lexer.h",
+    "./src/ints.h",
+    "./thirdparty/ciao_strut.h",
+    "./thirdparty/ciao_vista.h",
+  };
+  size_t input_paths_count = ARRAY_LEN(input_paths);
+  if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
+    cmd_append(cmd, "cc");
+    cmd_append(cmd, "-Wall", "-Wextra");
+    cmd_append(cmd, "-c");
+    cmd_append(cmd, "-o", output_path);
+    cmd_append(cmd, "./src/lexer.c");
+    cmd_append(cmd, "-I.");
+    cmd_append(cmd, "-O3");
+    if (!cmd_run(cmd)) return false;
+  }
+  nob_log(INFO, "Unit %s is up to date", output_path);
+  return true;
+}
+
+bool build_parser_obj(Cmd *cmd, Flags flags) {
+  const char *output_path = BUILD_FOLDER"parser.o";
+  const char *input_paths[] = {
+    "./src/parsing.c",
+    "./src/ints.h",
+    "./src/lexer.h",
+    "./src/vm-types.h",
+    "./nob.h",
+    "./thirdparty/fantom-fview.h",
+    "./src/ciao.h",
+    "./thirdparty/ciao_ca.h",
+    "./thirdparty/ciao_strut.h",
+    "./thirdparty/ciao_vista.h",
+  };
+  size_t input_paths_count = ARRAY_LEN(input_paths);
+  if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
+    cmd_append(cmd, "cc");
+    cmd_append(cmd, "-Wall", "-Wextra");
+    cmd_append(cmd, "-c");
+    cmd_append(cmd, "-o", output_path);
+    cmd_append(cmd, "./src/parsing.c");
+    cmd_append(cmd, "-I.");
+    cmd_append(cmd, "-O3");
+    if (!cmd_run(cmd)) return false;
+  }
+  nob_log(INFO, "Unit %s is up to date", output_path);
+  return true;
+}
+
+bool build_zuxc(Cmd *cmd, Flags flags) {
+  const char *output_path = generate_output_path("zuxc", flags);
+  const char *input_paths[] = {
+    "./src/zuxc.c",
+    "./src/vm-types.h",
+    "./src/lexer.h",
+    "./src/parsing.h",
+    BUILD_FOLDER"lexer.o",
+    BUILD_FOLDER"parser.o",
+    "./nob.h",
+    "./src/ciao.h",
+    "./thirdparty/fantom-fview.h",
+    "./thirdparty/ciao_ca.h",
+    "./thirdparty/ciao_strut.h",
+    "./thirdparty/ciao_vista.h",
+  };
+  size_t input_paths_count = ARRAY_LEN(input_paths);
+  if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
+    cmd_append(cmd, "cc");
+    cmd_append(cmd, "-Wall", "-Wextra");
+    cmd_append(cmd, "-o", output_path);
+
+    for (size_t i = 0; i < input_paths_count; ++i) {
+      if (nob_sv_ends_with_cstr(sv_from_cstr(input_paths[i]), ".h")) continue;
+      cmd_append(cmd, input_paths[i]);
+    }
+    cmd_append(cmd, "-I.");
+
+    if (flags.debug) cc_debug_info(cmd);
+    if (flags.optimize) cmd_append(cmd, "-O3");
+
+    if (!cmd_run(cmd)) return false;
+  }
+  nob_log(INFO, "Unit %s is up to date", output_path);
+  
+  return true;
+}
+
+bool build_zuxm(Cmd *cmd, Flags flags) {
+  const char *output_path = generate_output_path("zuxm", flags);
+  const char *input_paths[] = {
+    "./src/zuxm.c",
+    "./src/vm-types.h",
+    "./nob.h",
+    "./thirdparty/fantom-fview.h",
+    "./thirdparty/dieq.h",
+    "./thirdparty/ciao_ca.h",
+    "./thirdparty/ciao_strut.h",
+    "./thirdparty/ciao_vista.h",
+  };
+  size_t input_paths_count = ARRAY_LEN(input_paths);
+  if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
+    cmd_append(cmd, "cc");
+    cmd_append(cmd, "-Wall", "-Wextra");
+    cmd_append(cmd, "-o", output_path);
+
+    for (size_t i = 0; i < input_paths_count; ++i) {
+      if (nob_sv_ends_with_cstr(sv_from_cstr(input_paths[i]), ".h")) continue;
+      cmd_append(cmd, input_paths[i]);
+    }
+    cmd_append(cmd, "-I.");
+
+    if (flags.debug) cc_debug_info(cmd);
+    if (flags.optimize) cmd_append(cmd, "-O3");
+
+    if (!cmd_run(cmd)) return false;
+  }
+  nob_log(INFO, "Unit %s is up to date", output_path);
+  
+  return true;
+}
+
+bool build_zuxa(Cmd *cmd, Flags flags) {
+  const char *output_path = generate_output_path("zuxa", flags);
+  if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
+    cmd_append(cmd, "cc");
+    cmd_append(cmd, "-Wall", "-Wextra");
+    cmd_append(cmd, "-o", output_path);
+
+    cmd_append(cmd, "src/main.c");
+    cmd_append(cmd, "-I.");
+
+    if (flags.debug) cc_debug_info(cmd);
+    if (flags.optimize) cmd_append(cmd, "-O3");
+
+    if (!cmd_run(cmd)) return false;
+  }
+
+  nob_log(INFO, "Unit %s is up to date", output_path);
+  return true;
+}
+
 int main(int argc, char **argv) {
   NOB_GO_REBUILD_URSELF(argc, argv);
 
+  const char *program_name = shift(argv, argc);
   bool should_run = false;
-  bool clean_build = false;
-  bool force_rebuild = false;
-  bool with_debug_info = false;
-  bool generate_tags = false;
-  bool with_optimizations = false;
+  Flags flags = {0};
+  const char *run_program = NULL;
   while (argc > 0) {
     const char *arg = shift(argv, argc);
 
-    if (strcmp(arg, "-etags") == 0) {
-      generate_tags = true;
-      continue;
-    }
-
     if (strcmp(arg, "run") == 0) {
       should_run = true;
+      if (argc == 0) {
+        nob_log(ERROR, "No program provided. Programs are zuxc and zuxm");
+        print_usage(program_name);
+        return 1;
+      }
+      run_program = shift(argv, argc);
+      if (strcmp(run_program, "zuxc") != 0 && strcmp(run_program, "zuxm") != 0) {
+        nob_log(ERROR, "Invalid program provided. Programs are zuxc and zuxm");
+        return 1;
+      }
       break;
     }
 
@@ -97,19 +261,19 @@ int main(int argc, char **argv) {
         char f = shift(arg, len);
         switch(f) {
         case 'b':
-          force_rebuild = true;
+          flags.rebuild = true;
           break;
         case 'g':
-          with_debug_info = true;
+          flags.debug = true;
           break;
         case 'T':
-          generate_tags = true;
+          flags.etags = true;
           break;
         case 'C':
-          clean_build = true;
+          flags.clean_build = true;
           break;
         case 'O':
-          with_optimizations = true;
+          flags.optimize = true;
           break;
         default:
           nob_log(WARNING, "Unknown flag ignored: %c", f);
@@ -119,31 +283,18 @@ int main(int argc, char **argv) {
     }
   }
 
-  if (generate_tags) etags(&cmd);
+  if (flags.etags) etags(&cmd);
 
-  if (clean_build) nobc_delete_folder(BUILD_FOLDER);
+  if (flags.clean_build) nobc_delete_folder(BUILD_FOLDER);
   if (!mkdir_if_not_exists(BUILD_FOLDER)) return 1;
 
-  const char *output_path = BUILD_FOLDER"zx";
-  if (with_debug_info) output_path = temp_sprintf("%s-dbg", output_path);
-  if (with_optimizations) output_path = temp_sprintf("%s-optimized", output_path);
-  if (!with_debug_info && !with_optimizations) output_path = temp_sprintf("%s-dev", output_path);
-  if (force_rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
-    cmd_append(&cmd, "cc");
-    cmd_append(&cmd, "-Wall", "-Wextra");
-    cmd_append(&cmd, "-o", output_path);
-
-    cmd_append(&cmd, "src/main.c");
-    cmd_append(&cmd, "-I.");
-
-    if (with_debug_info) cc_debug_info(&cmd);
-    if (with_optimizations) cmd_append(&cmd, "-O3");
-
-    if (!cmd_run(&cmd)) return 1;
-  }
-  nob_log(INFO, "Unit %s is up to date", output_path);
+  if (!build_lexer_obj(&cmd, flags)) return 1;
+  if (!build_parser_obj(&cmd, flags)) return 1;
+  if (!build_zuxc(&cmd, flags)) return 1;
+  if (!build_zuxm(&cmd, flags)) return 1;
 
   if (should_run) {
+    const char *output_path = generate_output_path(run_program, flags);
     cmd_append(&cmd, output_path);
     for (size_t i = 0; i < argc; ++i) {
       cmd_append(&cmd, argv[i]);

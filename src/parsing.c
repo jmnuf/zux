@@ -1,28 +1,12 @@
+#include "parsing.h"
+
+#include "ints.h"
+#include "vm-types.h"
+#include "lexer.h"
 #include "nob.h"
+
 #include "thirdparty/fantom-fview.h"
-
-typedef struct {
-    uisz id;
-    uisz op_index;
-    Ciao_String_View name;
-    bool found;
-} Label;
-
-typedef struct {
-    uisz label_id;
-    uisz op_index;
-    Loc loc;
-} Patch_Request;
-
-typedef struct {
-  Ciao_Strut strings_buffer;
-  Lexer *lexer;
-
-  Ops ops;
-  CIAO_DynamicArray(Label) labels;
-  CIAO_DynamicArray(Patch_Request) patches;
-  uisz next_label_id;
-} Parser;
+#include "ciao.h"
 
 char *parser_store_sv(Parser *p, Ciao_String_View sv) {
   Ciao_Strut *st = &p->strings_buffer;
@@ -70,8 +54,6 @@ Label *parser_add_label(Parser *p, uisz index, Ciao_String_View name) {
   pLabel->name.data = data;
   return pLabel;
 }
-
-bool parser_parse_and_backpatch(Parser *p);
 
 bool parser_step(Parser *p, bool *done) {
   Ops *ops = &p->ops;

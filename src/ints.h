@@ -7,7 +7,6 @@
 
 typedef uint8_t  ui8;
 typedef int8_t   si8;
-typedef uint8_t  byte_t;
 
 typedef uint16_t ui16;
 typedef int16_t  si16;

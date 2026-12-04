@@ -1,70 +1,9 @@
+#define NOB_UNSTRIP_PREFIX
 #include "nob.h"
 #include <inttypes.h>
 #include "thirdparty/dieq.h"
-
-typedef enum: byte_t {
-  OP_CODE_HALT, OP_CODE_RET, OP_CODE_QUIT,
-
-  // Stack
-  OP_CODE_PUSH, OP_CODE_DUP,
-  OP_CODE_SWAP, OP_CODE_FORWARD_ROT,
-  OP_CODE_BACKWARD_ROT,
-
-  // Mathematics
-  OP_CODE_ADD, OP_CODE_SUB,
-  OP_CODE_MULT, OP_CODE_DIV,
-
-  // Jumps
-  OP_CODE_JMP, OP_CODE_JNZ, OP_CODE_JZ,
-  OP_CODE_CALL,
-
-  // Memory
-  OP_CODE_MEM_ALLOC, OP_CODE_MEM_FREE,
-  OP_CODE_MEM_LOAD, OP_CODE_MEM_SAVE,
-  OP_CODE_MEM_COPY,
-
-  // Printing
-  OP_CODE_PU16, OP_CODE_PS16, OP_CODE_PCHAR,
-  OP_CODE_PZSTR, OP_CODE_PPTR,
-} Op_Code_Kind;
-
-typedef struct {
-  Op_Code_Kind kind;
-  union {
-    struct { si16 exit_code; } halt;
-    struct { si16 value; } push;
-    struct { ui16 addr; } jmp;
-  } data;
-} Op_Code;
-
-typedef struct {
-  Op_Code *items;
-  uisz len, cap;
-} Ops;
-
-#ifndef MACHINE_STACK_MEMORY_CAPACITY
-#    define MACHINE_STACK_MEMORY_CAPACITY (1024*4)
-#endif// MACHINE_STACK_MEMORY_CAPACITY
-#define MACHINE_FRAM_MEMORY_CAPACITY (65536)
-#define MACHINE_MEMORY_CAPACITY (MACHINE_FRAM_MEMORY_CAPACITY + MACHINE_STACK_MEMORY_CAPACITY)
-#define MACHINE_CALL_STACK_CAPACITY 256
-
-struct VM_Stack {
-  ui8 *start;
-  uisz size;
-  ui8 *offset;
-};
-
-typedef struct {
-  // uisz pc;
-
-  Dieq_Arena stack;
-  Dieq_Memory memory;
-  ui16 call_stack_count;
-  ui16 call_stack[MACHINE_CALL_STACK_CAPACITY];
-
-  ui8 buffer[MACHINE_MEMORY_CAPACITY];
-} VMachine;
+#include "lexer.h"
+#include "vm-types.h"
 
 void vm_setup(VMachine *vm) {
   ui8 *stack_start = &vm->buffer[MACHINE_FRAM_MEMORY_CAPACITY];

@@ -1,44 +1,14 @@
+#include <stdio.h>
+#include <ctype.h>
+#include <stdlib.h>
 
-typedef struct {
-  uisz col;
-  uisz row;
-  const char *file_path;
-  Ciao_String_View sv;
-} Loc;
-#define Loc_Fmt "%s:%zu:%zu:"
-#define Loc_Arg(arg) (arg).file_path, (arg).row, (arg).col
+#include "ints.h"
+#include "thirdparty/ciao_vista.h"
+#include "thirdparty/ciao_strut.h"
 
-typedef enum {
-  TOK_EOF = 0,
-  TOK_COMMA = ',',
+#include "lexer.h"
 
-  TOK_IDENT = 256,
-  TOK_LABEL,
-  TOK_INTEGER,
-  TOK_STRING,
-  TOK_MACRO,
-  TOK_UNKNOWN,
-} Token_Kind;
-
-typedef struct {
-  Token_Kind kind;
-  Loc loc;
-  union {
-    Ciao_String_View ident;
-    Ciao_String_View string;
-    ui16 integer;
-    char unknown;
-  };
-} Token;
-
-typedef struct {
-  const char *file_path; // For error reporting
-  Ciao_String_View buffer;
-
-  Loc loc;
-} Lexer;
-
-static inline const char *token_kind_name(Token_Kind kind) {
+const char *token_kind_name(Token_Kind kind) {
   switch (kind) {
   case TOK_EOF:
     return "End of File";
@@ -250,6 +220,4 @@ bool lexer_expect_next_some(Lexer *l, Token_Kind *kinds, uisz kinds_count, Token
   fprintf(stderr, Loc_Fmt" [ERROR] Expected %s but got %s\n", Loc_Arg(t.loc), st.items, token_kind_name(t.kind));
   return false;
 }
-
-#define lexer_expect_next_one(l, kind, out) lexer_expect_next_some((l), (Token_Kind[]){ (kind) }, 1, (out))
 
