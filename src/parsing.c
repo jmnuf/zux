@@ -310,6 +310,7 @@ bool parser_step(Parser *p, bool *done) {
       } else {
         fprintf(stderr, Loc_Fmt" [ERROR] Invalid fopen instructions provided: "CIAO_SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
         fprintf(stderr, Loc_Fmt" [NOTE] Valid fopen instructions are: READ_WRITE | READ | WRITE\n", Loc_Arg(t.loc));
+        return false;
       }
       Op_Code op = { .kind = OP_CODE_FILE_OPEN, .data.file_open.perm = perm };
       return ciao_da_push(ops, op);
