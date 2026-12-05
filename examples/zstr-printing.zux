@@ -1,5 +1,5 @@
 // Execution
-call :main
+call :_start
 quit
 
 // Imports
@@ -13,7 +13,6 @@ quit
 
 :alloc_hello_zstr
   @zstrc `Hello, Seamen!'
-  push 1 add
   call zstr_alloc
   ret
 
@@ -33,7 +32,7 @@ quit
   dup                       // [ ptr ] -> [ ptr, ptr ]
   call alloc_hello_zstr dup // [ ptr, ptr ] -> [ ptra, ptraa, ptrb, ptrbb ]
   brot                      // [ ptra, ptrb, ptrbb, ptraa ]
-  // @zstrc `equal <- ' push 1 add call zstr_alloc dup pzstr mfree // Alternate way to print the string too:
+  // @zstrc `equal <- ' call zstr_alloc dup pzstr mfree // Alternate way to print the string too:
   @zstr `equal <- ' call print_stack_zstr
   call zstr_cmp             // [ ptra, ptrb, 1|0 ]
   push 1 sub

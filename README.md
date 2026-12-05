@@ -11,8 +11,8 @@ This was not vibe coded with AI, it's just human slop of decent quality.
 Uses the [nob.h](https://github.com/tsoding/nob.h) build system so you must bootstrap it first to use it.
 ```shell
 $ cc -o nob nob.c
-$ ./nob -O run zuxc example.zux build/example.bzx
-$ ./nob run zuxm build/example.bzx
+$ ./nob -O run zuxc examples/zstr-printing.zux build/printing.bzx
+$ ./nob run zuxm build/printing.bzx
 ```
 
 Nob builds 2 executables which are `zuxc` and `zuxm` (with a suffix saying the build type) whic are the compiler and runner respectively. The compiler generates bytecode based on zux script files which follow a simple mesh of assembly labels/jumps with stack based language features. You can explore the example.zux for a view of the language.
