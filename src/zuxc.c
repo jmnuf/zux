@@ -39,7 +39,7 @@ bool parse_program(const char *file_path, Ops *ops) {
   lexer_init(p.lexer, file_path, file.data, file.len);
 
   if (!parser_parse_and_backpatch(&p)) {
-    nob_log(NOB_ERROR, "Parsing %s failed\n", file_path);
+    nob_log(NOB_ERROR, "Parsing %s failed", file_path);
     nob_return_defer(false);
   }
 
@@ -57,7 +57,7 @@ bool write_buf(FILE *f, void *buffer, size_t len, const char *file_path) {
   do {
     n += fwrite(buf+n, 1, len - n, f);
     if (ferror(f)) {
-      nob_log(NOB_ERROR, "Could not write into file %s: %s\n", file_path, strerror(errno));
+      nob_log(NOB_ERROR, "Could not write into file %s: %s", file_path, strerror(errno));
       return false;
     }
   } while (n < len);
@@ -67,12 +67,12 @@ bool write_buf(FILE *f, void *buffer, size_t len, const char *file_path) {
 bool write_bytecode_file(const char *output_path, const Ops *ops) {
   FILE *f = fopen(output_path, "wb");
   if (!f) {
-    nob_log(NOB_ERROR, "Could not open file %s for writing: %s\n", output_path, strerror(errno));
+    nob_log(NOB_ERROR, "Could not open file %s for writing: %s", output_path, strerror(errno));
     return false;
   }
   bool result = true;
   if (!write_buf(f, "ZUX!", 4, output_path)) nob_return_defer(false);
-  union { ui16 unsign; si16 sign; char raw[sizeof(ui16)]; } data;
+  union { ui16 unsign; si16 sign; ui8 byte; char raw[sizeof(ui16)]; } data;
   ciao_da_foreach(Op_Code, op, ops) {
     fputc((char)op->kind, f);
     switch (op->kind) {
@@ -88,6 +88,11 @@ bool write_bytecode_file(const char *output_path, const Ops *ops) {
       if (!write_buf(f, data.raw, sizeof(data.raw), output_path)) return_defer(false);
       break;
 
+    case OP_CODE_FILE_OPEN:
+      data.byte = op->data.file_open.perm;
+      if (!write_buf(f, data.raw, sizeof(data.byte), output_path)) return_defer(false);
+      break;
+
     case OP_CODE_RET: case OP_CODE_QUIT:
     case OP_CODE_ADD: case OP_CODE_SUB:
     case OP_CODE_MULT: case OP_CODE_DIV:
@@ -96,10 +101,12 @@ bool write_bytecode_file(const char *output_path, const Ops *ops) {
     case OP_CODE_FORWARD_ROT: case OP_CODE_BACKWARD_ROT:
     case OP_CODE_PU16: case OP_CODE_PS16:
     case OP_CODE_PCHAR: case OP_CODE_PZSTR:
-    case OP_CODE_PPTR:
+    case OP_CODE_PPTR: case OP_CODE_PRINT_ERROR_MESSAGE:
     case OP_CODE_MEM_LOAD: case OP_CODE_MEM_SAVE:
     case OP_CODE_MEM_ALLOC: case OP_CODE_MEM_FREE:
-    case OP_CODE_MEM_COPY:
+    case OP_CODE_MEM_COPY: case OP_CODE_FILE_CLOSE:
+    case OP_CODE_FILE_WRITE: case OP_CODE_FILE_PUT_CHAR:
+    case OP_CODE_FILE_PUT_ZSTR:
       break;
     }
   }
@@ -145,6 +152,16 @@ int main(int argc, char **argv) {
       output_path = nob_temp_sprintf("%s/%.*s.bzx", dir, (int)idx, name);
     }
   }
+
+  // {
+  //   size_t save_point = nob_temp_save();
+  //   const char *dir = nob_temp_dir_name(input_path);
+  //   nob_set_current_dir(dir);
+  //   nob_temp_rewind(save_point);
+  //   const char *cdir = nob_get_current_dir_temp();
+  //   printf("[DEBUG] CWD: '%s'\n", cdir);
+  //   nob_temp_rewind(save_point);
+  // }
 
   Ops ops = {0};
   if (!parse_program(input_path, &ops)) {

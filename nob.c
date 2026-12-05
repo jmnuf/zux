@@ -51,9 +51,12 @@ const char *input_paths[] = {
   "./src/zuxc.c",
   "./src/zuxm.c",
   "./src/lexer.c",
+  "./src/lexer.h",
   "./src/parsing.c",
+  "./src/parsing.h",
   "./src/ints.h",
   "./src/vm.c",
+  "./src/vm-types.h",
   "./src/ciao.h",
   "./thirdparty/ciao_ca.h",
   "./thirdparty/ciao_strut.h",
@@ -97,6 +100,7 @@ bool build_lexer_obj(Cmd *cmd, Procs *procs, Flags flags) {
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
     cmd_append(cmd, "cc");
     cmd_append(cmd, "-Wall", "-Wextra");
+    cmd_append(cmd, "-Werror=switch-enum");
     cmd_append(cmd, "-c");
     cmd_append(cmd, "-o", output_path);
     cmd_append(cmd, "./src/lexer.c");
@@ -125,7 +129,7 @@ bool build_parser_obj(Cmd *cmd, Procs *procs, Flags flags) {
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
     cmd_append(cmd, "cc");
-    cmd_append(cmd, "-Wall", "-Wextra");
+    cmd_append(cmd, "-Wall", "-Wextra", "-Werror=switch-enum");
     cmd_append(cmd, "-c");
     cmd_append(cmd, "-o", output_path);
     cmd_append(cmd, "./src/parsing.c");
@@ -141,6 +145,7 @@ bool build_zuxc(Cmd *cmd, Procs *procs, Flags flags) {
   const char *output_path = generate_output_path("zuxc", flags);
   const char *input_paths[] = {
     "./src/zuxc.c",
+    "./src/vm.c",
     "./src/vm-types.h",
     "./src/lexer.h",
     "./src/parsing.h",
@@ -156,13 +161,12 @@ bool build_zuxc(Cmd *cmd, Procs *procs, Flags flags) {
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
     cmd_append(cmd, "cc");
-    cmd_append(cmd, "-Wall", "-Wextra");
+    cmd_append(cmd, "-Wall", "-Wextra", "-Werror=switch-enum");
     cmd_append(cmd, "-o", output_path);
 
-    for (size_t i = 0; i < input_paths_count; ++i) {
-      if (nob_sv_ends_with_cstr(sv_from_cstr(input_paths[i]), ".h")) continue;
-      cmd_append(cmd, input_paths[i]);
-    }
+    cmd_append(cmd, "./src/zuxc.c");
+    cmd_append(cmd, BUILD_FOLDER"lexer.o", BUILD_FOLDER"parser.o");
+
     cmd_append(cmd, "-I.");
 
     if (flags.debug) cc_debug_info(cmd);
@@ -179,6 +183,7 @@ bool build_zuxm(Cmd *cmd, Procs *procs, Flags flags) {
   const char *output_path = generate_output_path("zuxm", flags);
   const char *input_paths[] = {
     "./src/zuxm.c",
+    "./src/vm.c",
     "./src/vm-types.h",
     "./nob.h",
     "./thirdparty/fantom-fview.h",
@@ -190,13 +195,10 @@ bool build_zuxm(Cmd *cmd, Procs *procs, Flags flags) {
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
     cmd_append(cmd, "cc");
-    cmd_append(cmd, "-Wall", "-Wextra");
+    cmd_append(cmd, "-Wall", "-Wextra", "-Werror=switch-enum");
     cmd_append(cmd, "-o", output_path);
 
-    for (size_t i = 0; i < input_paths_count; ++i) {
-      if (nob_sv_ends_with_cstr(sv_from_cstr(input_paths[i]), ".h")) continue;
-      cmd_append(cmd, input_paths[i]);
-    }
+    cmd_append(cmd, "./src/zuxm.c");
     cmd_append(cmd, "-I.");
 
     if (flags.debug) cc_debug_info(cmd);
@@ -206,26 +208,6 @@ bool build_zuxm(Cmd *cmd, Procs *procs, Flags flags) {
   }
   nob_log(INFO, "Unit %s is up to date", output_path);
   
-  return true;
-}
-
-bool build_zuxa(Cmd *cmd, Procs *procs, Flags flags) {
-  const char *output_path = generate_output_path("zuxa", flags);
-  if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
-    cmd_append(cmd, "cc");
-    cmd_append(cmd, "-Wall", "-Wextra");
-    cmd_append(cmd, "-o", output_path);
-
-    cmd_append(cmd, "src/main.c");
-    cmd_append(cmd, "-I.");
-
-    if (flags.debug) cc_debug_info(cmd);
-    if (flags.optimize) cmd_append(cmd, "-O3");
-
-    if (!cmd_run(cmd, .async = procs)) return false;
-  }
-
-  nob_log(INFO, "Unit %s is up to date", output_path);
   return true;
 }
 

@@ -24,6 +24,10 @@
   mcopy             // [ ptr_b ]
   ret
 
+// @destructive consumes inputs
+// @arg ptr_a null terminated string
+// @arg ptr_b null terminated string
+// @returns 1 if the strings differ and 0 if they are the same
 :zstr_cmp // [ ptr_a, ptr_b ]
   dup call zstr_len  // [ ptr_a, ptr_b, len_b ]
   brot               // [ ptr_b, len_b, ptr_a ]
@@ -51,9 +55,14 @@
     drop drop
     push 0
     ret
-  
+
+// @destructive consumes inputs
+// @arg 0 null byte
+// @arg ...data backwards sequence of a string
+// @arg count length of the string without counting the null byte
+// @returns pointer to newly allocated string, 0 if allocation fails
 :zstr_alloc             // [ 0, ...data, count ] -> [ ptr ]
-  malloc
+  push 1 add malloc
   dup jz _zstr_alloc_ret // [ 0, ...data, 0|ptr ] -> [ 0, ...data, ptr ]
   dup                   // [ 0, ...data, ptr, it_ptr ]
   :_zstr_alloc_loop
@@ -69,6 +78,9 @@
   :_zstr_alloc_ret      // [ 0 | ptr ]
   ret
 
+// @destructive consumes inputs
+// @arg 0 null byte signaling end
+// @arg ...data characters to print
 :print_stack_zstr
   dup jz _print_stack_zstr_ret
   pchar

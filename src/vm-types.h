@@ -30,8 +30,19 @@ typedef enum: ui8 {
 
   // Printing
   OP_CODE_PU16, OP_CODE_PS16, OP_CODE_PCHAR,
-  OP_CODE_PZSTR, OP_CODE_PPTR,
+  OP_CODE_PZSTR, OP_CODE_PPTR, OP_CODE_PRINT_ERROR_MESSAGE,
+
+  // Files
+  OP_CODE_FILE_OPEN, OP_CODE_FILE_CLOSE,
+  OP_CODE_FILE_WRITE, OP_CODE_FILE_PUT_CHAR,
+  OP_CODE_FILE_PUT_ZSTR,
 } Op_Code_Kind;
+
+typedef enum: ui8 {
+  FOPEN_PERM_READ_WRITE = 0,
+  FOPEN_PERM_READ,
+  FOPEN_PERM_WRITE,
+} File_Open_Perm;
 
 typedef struct {
   Op_Code_Kind kind;
@@ -39,6 +50,7 @@ typedef struct {
     struct { si16 exit_code; } halt;
     struct { si16 value; } push;
     struct { ui16 addr; } jmp;
+    struct { ui8  perm; } file_open;
   } data;
 } Op_Code;
 

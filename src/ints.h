@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <limits.h>
+#include <inttypes.h>
 
 typedef uint8_t  ui8;
 typedef int8_t   si8;
@@ -24,5 +25,8 @@ typedef int64_t  si64;
 
 typedef size_t    uisz;
 typedef ptrdiff_t sisz;
+
+#define UI16_Fmt "%"PRIu16
+#define SI16_Fmt "%"PRIi16
 
 #endif// __MY_INTS_H

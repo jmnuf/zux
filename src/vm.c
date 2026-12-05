@@ -1,6 +1,12 @@
 #define NOB_UNSTRIP_PREFIX
 #include "nob.h"
+
+#include <sys/stat.h>
+#include <fcntl.h>
 #include <inttypes.h>
+#include <errno.h>
+#include <string.h>
+
 #include "thirdparty/dieq.h"
 #include "lexer.h"
 #include "vm-types.h"
@@ -51,33 +57,75 @@ uisz vm_stack_capacity(VMachine *vm) {
   return vm->stack.cap;
 }
 
+ui8 *vm_stack_peek(VMachine *vm) {
+  if (vm_stack_is_empty(vm)) return NULL;
+  size_t idx = vm->stack.idx - sizeof(si16);
+  ui8 *buf = &vm->stack.buf[idx];
+  return buf;
+}
+
 ui16 vm_stack_pop_ui16(VMachine *vm) {
-  if (vm_stack_is_empty(vm)) return *(((ui16*)vm->stack.buf) - 1); // Return garbage if empty
-  vm->stack.idx -= sizeof(ui16);
-  ui16 value = *(ui16*)&vm->stack.buf[vm->stack.idx];
+  void *buf;
+  if (vm_stack_is_empty(vm)) {
+    // Return garbage if empty
+    buf = vm->stack.buf - 1;
+  } else {
+    vm->stack.idx -= sizeof(si16);
+    buf = &vm->stack.buf[vm->stack.idx];
+  }
+  ui16 value;
+  memcpy(&value, buf, sizeof(ui16));
   return value;
 }
 
 si16 vm_stack_pop_si16(VMachine *vm) {
-  if (vm_stack_is_empty(vm)) return *(((ui16*)vm->stack.buf) - 1); // Return garbage if empty
-  vm->stack.idx -= sizeof(si16);
-  si16 value = *(si16*)(&vm->stack.buf[vm->stack.idx]);
+  void *buf;
+  if (vm_stack_is_empty(vm)) {
+    // Return garbage if empty
+    buf = vm->stack.buf - 1;
+  } else {
+    vm->stack.idx -= sizeof(si16);
+    buf = &vm->stack.buf[vm->stack.idx];
+  }
+  si16 value;
+  memcpy(&value, buf, sizeof(si16));
   return value;
 }
 
-bool vm_stack_push(VMachine *vm, si16 value) {
+char vm_stack_pop_char(VMachine *vm) {
+  return (char)vm_stack_pop_si16(vm);
+}
+
+ui8 *vm_stack_pop_ptr(VMachine *vm) {
+  ui16 addr = vm_stack_pop_ui16(vm);
+  ui8 *buf = (ui8*)vm->memory.start + addr;
+  return buf;
+}
+
+char *vm_stack_pop_zstr(VMachine *vm) {
+  return (char*)vm_stack_pop_ptr(vm);
+}
+
+bool vm_stack_push(VMachine *vm, void *value) {
   if (vm->stack.cap <= vm->stack.idx) {
     fprintf(stderr, "[ERROR] Stack Overflow: Attempting to push into stack while full\n");
     return false;
   }
-  si16 *ptr = dieq_arena_alloc(&vm->stack, sizeof(value));
+  void *ptr = dieq_arena_alloc(&vm->stack, sizeof(ui16));
   // In theory should never happen because of above check
   if (!ptr) {
     fprintf(stderr, "[ERROR] Stack Overflow: Attempting to push into stack but value doesn't fit\n");
     return false;
   }
-  memcpy(ptr, &value, sizeof(value));
+  memcpy(ptr, value, sizeof(ui16));
   return true;
+}
+
+bool vm_stack_push_si16(VMachine *vm, si16 value) {
+  return vm_stack_push(vm, &value);
+}
+bool vm_stack_push_ui16(VMachine *vm, ui16 value) {
+  return vm_stack_push(vm, &value);
 }
 
 bool vm_stack_swap(VMachine *vm) {
@@ -87,8 +135,8 @@ bool vm_stack_swap(VMachine *vm) {
   }
   si16 a = vm_stack_pop_si16(vm);
   si16 b = vm_stack_pop_si16(vm);
-  if (!vm_stack_push(vm, a)) return false;
-  if (!vm_stack_push(vm, b)) return false;
+  if (!vm_stack_push(vm, &a)) return false;
+  if (!vm_stack_push(vm, &b)) return false;
   return true;
 }
 
@@ -101,28 +149,28 @@ bool vm_add(VMachine *vm) {
   if (vm_stack_count(vm) < 2) return false;
   si16 b = vm_stack_pop_si16(vm);
   si16 a = vm_stack_pop_si16(vm);
-  return vm_stack_push(vm, b + a);
+  return vm_stack_push_si16(vm, a+b);
 }
 
 bool vm_sub(VMachine *vm) {
   if (vm_stack_count(vm) < 2) return false;
   si16 b = vm_stack_pop_si16(vm);
   si16 a = vm_stack_pop_si16(vm);
-  return vm_stack_push(vm, a - b);
+  return vm_stack_push_si16(vm, a-b);
 }
 
 bool vm_mult(VMachine *vm) {
   if (vm_stack_count(vm) < 2) return false;
   si16 b = vm_stack_pop_si16(vm);
   si16 a = vm_stack_pop_si16(vm);
-  return vm_stack_push(vm, a * b);
+  return vm_stack_push_si16(vm, a*b);
 }
 
 bool vm_div(VMachine *vm) {
   if (vm_stack_count(vm) < 2) return false;
   si16 b = vm_stack_pop_si16(vm);
   si16 a = vm_stack_pop_si16(vm);
-  return vm_stack_push(vm, a / b);
+  return vm_stack_push_si16(vm, a/b);
 }
 
 bool vm_mem_load(VMachine *vm) {
@@ -131,8 +179,9 @@ bool vm_mem_load(VMachine *vm) {
     return false;
   }
   ui16 addr = vm_stack_pop_ui16(vm);
-  si16 value = *(si16*)((ui8*)vm->memory.start + addr);
-  return vm_stack_push(vm, value);
+  si16 value;
+  memcpy(&value, vm->memory.start+addr, sizeof(value));
+  return vm_stack_push_si16(vm, value);
 }
 
 bool vm_mem_save(VMachine *vm) {
@@ -147,8 +196,8 @@ bool vm_mem_save(VMachine *vm) {
     return false;
   }
   ui8 *start = (ui8*)vm->memory.start;
-  si16 *ptr = (si16*)&start[addr];
-  *ptr = value;
+  ui8 *ptr = &start[addr];
+  memcpy(ptr, &value, sizeof(ui16));
   return true;
 }
 
@@ -160,9 +209,9 @@ bool vm_mem_alloc(VMachine *vm) {
   ui16 count = vm_stack_pop_ui16(vm);
   count += count % sizeof(ui16);
   void *ptr = dieq_mem_alloc(&vm->memory, count);
-  if (ptr == NULL) return vm_stack_push(vm, 0);
+  if (ptr == NULL) return vm_stack_push_si16(vm, 0);
   ui16 addr = (ui16)(ptr - vm->memory.start);
-  return vm_stack_push(vm, addr);
+  return vm_stack_push(vm, &addr);
 }
 
 bool vm_mem_free(VMachine *vm) {
@@ -233,6 +282,18 @@ const char *vm_opcode_name(Op_Code_Kind kind) {
     return "OP_CODE_PZSTR";
   case OP_CODE_PPTR:
     return "OP_CODE_PPTR";
+  case OP_CODE_PRINT_ERROR_MESSAGE:
+    return "OP_CODE_PRINT_ERROR_MESSAGE";
+  case OP_CODE_FILE_OPEN:
+    return "OP_CODE_FILE_OPEN";
+  case OP_CODE_FILE_CLOSE:
+    return "OP_CODE_FILE_CLOSE";
+  case OP_CODE_FILE_WRITE:
+    return "OP_CODE_FILE_WRITE";
+  case OP_CODE_FILE_PUT_CHAR:
+    return "OP_CODE_FILE_PUT_CHAR";
+  case OP_CODE_FILE_PUT_ZSTR:
+    return "OP_CODE_FILE_PUT_ZSTR";
   }
 
   return "INVALID_OP_CODE";
@@ -273,7 +334,7 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       break;
 
     case OP_CODE_PUSH:
-      if (!vm_stack_push(vm, inst.data.push.value)) {
+      if (!vm_stack_push(vm, (void*)&inst.data.push.value)) {
         fprintf(stderr, "Failed to push to stack: %u\n", inst.data.push.value);
         result = 139;
         goto defer;
@@ -281,8 +342,10 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       break;
 
     case OP_CODE_DUP: {
-      si16 value = vm_stack_pop_si16(vm);
-      if (!vm_stack_push(vm, value) | !vm_stack_push(vm, value)) {
+      ui8 *ref = vm_stack_peek(vm);
+      if (!vm_stack_push(vm, ref)) {
+        ui16 value;
+        memcpy(&value, ref, sizeof(value));
         fprintf(stderr, "Failed to push duplicate to stack: %u\n", value);
         result = 139;
         goto defer;
@@ -305,9 +368,9 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       si16 c = vm_stack_pop_si16(vm);
       si16 b = vm_stack_pop_si16(vm);
       si16 a = vm_stack_pop_si16(vm);
-      vm_stack_push(vm, b);
-      vm_stack_push(vm, a);
-      vm_stack_push(vm, c);
+      vm_stack_push(vm, &b);
+      vm_stack_push(vm, &a);
+      vm_stack_push(vm, &c);
     } break;
 
     // [ a, b, c ] -> [ b, c, a ]
@@ -319,9 +382,9 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       si16 c = vm_stack_pop_si16(vm);
       si16 b = vm_stack_pop_si16(vm);
       si16 a = vm_stack_pop_si16(vm);
-      vm_stack_push(vm, b);
-      vm_stack_push(vm, c);
-      vm_stack_push(vm, a);
+      vm_stack_push(vm, &b);
+      vm_stack_push(vm, &c);
+      vm_stack_push(vm, &a);
     } break;
 
     case OP_CODE_DROP:
@@ -346,7 +409,7 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
 
     case OP_CODE_MULT:
       if (!vm_mult(vm)) {
-        fprintf(stderr, "Failed to add elements from stack\n");
+        fprintf(stderr, "Failed to multiply elements from stack\n");
         result = 139;
         goto defer;
       }
@@ -390,13 +453,13 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
 
     case OP_CODE_MEM_COPY: {
       if (vm_stack_count(vm) < 3) nob_return_defer(3);
-      ui16 src_addr = vm_stack_pop_ui16(vm);
+      ui8 *src = vm_stack_pop_ptr(vm);
       ui16 dst_addr = vm_stack_pop_ui16(vm);
-      uisz count    = (uisz)vm_stack_pop_ui16(vm);
-      ui8 *src      = ((ui8*)vm->memory.start + src_addr);
-      ui8 *dst      = ((ui8*)vm->memory.start + dst_addr);
+      ui16 count = vm_stack_pop_ui16(vm);
+
+      ui8 *dst = (ui8*)vm->memory.start + dst_addr;
       memcpy(dst, src, count);
-      vm_stack_push(vm, dst_addr);
+      vm_stack_push(vm, &dst_addr);
     } break;
 
     case OP_CODE_JMP:
@@ -424,32 +487,148 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
 
     case OP_CODE_PU16: {
       ui16 val = vm_stack_pop_ui16(vm);
-      printf("%"PRIu16, val);
+      printf(UI16_Fmt, val);
       fflush(stdout);
     } break;
 
     case OP_CODE_PS16: {
-      ui16 val = vm_stack_pop_ui16(vm);
-      printf("%"PRIi16, val);
+      si16 val = vm_stack_pop_si16(vm);
+      printf(SI16_Fmt, val);
       fflush(stdout);
     } break;
 
     case OP_CODE_PCHAR: {
-      si16 val = vm_stack_pop_si16(vm);
-      char ch = (char)val;
+      char ch = vm_stack_pop_char(vm);
       fputc(ch, stdout);
       fflush(stdout);
     } break;
 
     case OP_CODE_PZSTR: {
-      ui16 addr = vm_stack_pop_ui16(vm);
-      const char *zstr = (const char*)((ui8*)vm->memory.start + addr);
+      const char *zstr = vm_stack_pop_zstr(vm);
       fputs(zstr, stdout);
     } break;
 
     case OP_CODE_PPTR: {
       ui16 addr = vm_stack_pop_ui16(vm);
       printf("0x%05x", addr);
+    } break;
+
+    case OP_CODE_PRINT_ERROR_MESSAGE: {
+      if (vm_stack_is_empty(vm)) {
+        fprintf(stderr, "Print error message instruction expected an error number but the stack is empty.\n");
+      }
+      int err = (int)vm_stack_pop_ui16(vm);
+      const char *message = strerror(err);
+      printf("ERROR(%d): %s\n", err, message);
+    } break;
+
+    case OP_CODE_FILE_OPEN: {
+      if (vm_stack_is_empty(vm)) {
+        fprintf(stderr, "File open instruction expected a zstr ptr but the stack is empty.\n");
+        nob_return_defer(3);
+      }
+      ui16 addr = vm_stack_pop_ui16(vm);
+      const char *zstr = (const char*)((ui8*)vm->memory.start + addr);
+      int oflag = O_RDWR;
+      switch(inst.data.file_open.perm) {
+      case FOPEN_PERM_READ_WRITE:
+        oflag = O_RDWR | O_CREAT;
+        break;
+      case FOPEN_PERM_READ:
+        oflag = O_RDONLY;
+        break;
+      case FOPEN_PERM_WRITE:
+        oflag = O_WRONLY | O_CREAT;
+        break;
+      }
+      int fd = open(zstr, oflag);
+      if (fd < 0) {
+        ui16 e = (ui16)errno;
+        if (!vm_stack_push_ui16(vm, 0)) nob_return_defer(132);
+        if (!vm_stack_push(vm, &e))     nob_return_defer(132);
+        break;
+      }
+      if (fd >= UI16_MAX) {
+        close(fd);
+        fprintf(stderr, "[ERROR,internal] Fd number is too large\n");
+        nob_return_defer(14);
+      }
+      ui16 vfd = (ui16)fd;
+      if (!vm_stack_push(vm, &vfd))   nob_return_defer(132);
+      if (!vm_stack_push_ui16(vm, 0)) nob_return_defer(132);
+    } break;
+
+    case OP_CODE_FILE_CLOSE: {
+      if (vm_stack_is_empty(vm)) {
+        fprintf(stderr, "File close instruction expected a file id but the stack is empty.\n");
+        nob_return_defer(3);
+      }
+      int fd = (int)vm_stack_pop_ui16(vm);
+      close(fd);
+    } break;
+
+    case OP_CODE_FILE_WRITE: {
+      if (vm_stack_count(vm) < 3) {
+        fprintf(stderr, "File write instruction expected 3 elements but there's only: %zu.\n", vm_stack_count(vm));
+        nob_return_defer(3);
+      }
+      ui16 count = vm_stack_pop_ui16(vm);
+      ui16 addr  = vm_stack_pop_ui16(vm);
+      ui16 vfd   = vm_stack_pop_ui16(vm);
+
+      int fd = (int)vfd;
+      ui8 *buf = (ui8*)vm->memory.start + addr;
+
+      ssize_t e_or_n = write(fd, buf, count);
+      if (e_or_n < 0) {
+        ui16 err = (ui16)errno;
+        if (!vm_stack_push(vm, &vfd)) nob_return_defer(132);
+        if (!vm_stack_push(vm, &err)) nob_return_defer(132);
+      } else {
+        if (!vm_stack_push(vm, &vfd)) nob_return_defer(132);
+        if (!vm_stack_push_si16(vm, 0))  nob_return_defer(132);
+      }
+    } break;
+
+    case OP_CODE_FILE_PUT_CHAR: {
+      if (vm_stack_count(vm) < 2) {
+        fprintf(stderr, "File put char instruction expected 2 elements but there's only: %zu.\n", vm_stack_count(vm));
+        nob_return_defer(3);
+      }
+      char chr   = vm_stack_pop_char(vm);
+      ui16 vfd   = vm_stack_pop_ui16(vm);
+
+      int fd = (int)vfd;
+      ssize_t e_or_n = write(fd, &chr, 1);
+      if (e_or_n < 0) {
+        ui16 err = (ui16)errno;
+        if (!vm_stack_push(vm, &vfd)) nob_return_defer(132);
+        if (!vm_stack_push(vm, &err)) nob_return_defer(132);
+      } else {
+        if (!vm_stack_push(vm, &vfd))   nob_return_defer(132);
+        if (!vm_stack_push_si16(vm, 0)) nob_return_defer(132);
+      }
+    } break;
+
+    case OP_CODE_FILE_PUT_ZSTR: {
+      if (vm_stack_count(vm) < 2) {
+        fprintf(stderr, "File put zstring instruction expected 2 elements but there's only: %zu.\n", vm_stack_count(vm));
+        nob_return_defer(3);
+      }
+      const char *zstr = vm_stack_pop_zstr(vm);
+      ui16 vfd = vm_stack_pop_ui16(vm);
+
+      int fd = (int)vfd;
+      size_t len = strlen(zstr);
+      ssize_t e_or_n = write(fd, zstr, len);
+      if (e_or_n < 0) {
+        ui16 err = (ui16)errno;
+        if (!vm_stack_push(vm, &vfd)) nob_return_defer(132);
+        if (!vm_stack_push(vm, &err)) nob_return_defer(132);
+      } else {
+        if (!vm_stack_push(vm, &vfd))   nob_return_defer(132);
+        if (!vm_stack_push_si16(vm, 0)) nob_return_defer(132);
+      }
     } break;
     }
   }

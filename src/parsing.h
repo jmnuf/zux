@@ -20,6 +20,7 @@ typedef struct {
     uisz label_id;
     uisz op_index;
     Loc loc;
+    Ciao_String_View name;
 } Patch_Request;
 
 typedef struct {
@@ -38,6 +39,7 @@ Label *parser_get_label_by_id(Parser *p, uisz id);
 Label *parser_add_label(Parser *p, uisz index, Ciao_String_View name);
 bool parser_parse_and_backpatch(Parser *p);
 bool parser_step(Parser *p, bool *done);
+bool parser_parse(Parser *p);
 bool parser_backpatch(Parser *p);
 bool parser_parse_and_backpatch(Parser *p);
 

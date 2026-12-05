@@ -21,7 +21,7 @@ bool read_bytecode_file(const char *file_path, Ops *ops) {
   FFV_File file = { .path = file_path };
   if (!ffv_read_file(file_path, &file, NULL)) return_defer(false);
   Ciao_String_View sv = ciao_sv_from_parts(file.data, file.len);
-  union { ui16 unsign; si16 sign; char raw[sizeof(ui16)]; } data;
+  union { ui16 unsign; si16 sign; ui8 byte; char raw[sizeof(ui16)]; } data;
 
   if (!ciao_sv_has_zstr_prefix(sv, ZUX_MAGIC_BYTES)) {
     nob_log(NOB_ERROR, "Invalid bytecode file");
@@ -59,6 +59,13 @@ bool read_bytecode_file(const char *file_path, Ops *ops) {
       inst.data.jmp.addr = data.unsign;
       break;
 
+    case OP_CODE_FILE_OPEN:
+      valid = true;
+      ssv = ciao_sv_chop_left(&sv, sizeof(data.byte));
+      memcpy(data.raw, ssv.data, ssv.len);
+      inst.data.file_open.perm = data.byte;
+      break;
+
     case OP_CODE_DUP: case OP_CODE_SWAP:
     case OP_CODE_FORWARD_ROT: case OP_CODE_BACKWARD_ROT:
     case OP_CODE_DROP:
@@ -66,11 +73,13 @@ bool read_bytecode_file(const char *file_path, Ops *ops) {
     case OP_CODE_ADD: case OP_CODE_SUB:
     case OP_CODE_MULT: case OP_CODE_DIV:
     case OP_CODE_PCHAR: case OP_CODE_PZSTR:
-    case OP_CODE_PPTR:
+    case OP_CODE_PPTR: case OP_CODE_PRINT_ERROR_MESSAGE:
     case OP_CODE_PU16: case OP_CODE_PS16:
     case OP_CODE_MEM_ALLOC: case OP_CODE_MEM_SAVE:
     case OP_CODE_MEM_LOAD: case OP_CODE_MEM_FREE:
-    case OP_CODE_MEM_COPY:
+    case OP_CODE_MEM_COPY: case OP_CODE_FILE_CLOSE:
+    case OP_CODE_FILE_WRITE: case OP_CODE_FILE_PUT_CHAR:
+    case OP_CODE_FILE_PUT_ZSTR:
       valid = true;
       break;
     }
@@ -96,7 +105,6 @@ int main(int argc, char **argv) {
   }
 
   const char *input_path = (argc--, *argv++);
-  printf("Input: %s\n", input_path);
 
   VMachine vm;
   Ops ops = {0};

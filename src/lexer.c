@@ -25,6 +25,10 @@ const char *token_kind_name(Token_Kind kind) {
   case TOK_STRING:
     return "String";
 
+  case TOK_MACRO:
+    return "Macro";
+
+  case TOK_UNKNOWN:
   default:
     return "Unknown";
   }

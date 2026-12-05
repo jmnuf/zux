@@ -114,13 +114,19 @@ bool parser_step(Parser *p, bool *done) {
       //   fputs("[ERROR] Ran out memory\n", stderr);
       //   return false;
       // }
+      size_t save_point = nob_temp_save();
+      const char *file_path = nob_temp_sv_to_cstr(nob_sv_from_parts(t.ident.data, t.ident.len));
+      if (!nob_file_exists(file_path)) {
+        fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: %s\n", Loc_Arg(t.loc), file_path);
+        nob_temp_rewind(save_point);
+        return false;
+        // nob_temp_running_executable_path
+      }
       Lexer *stored_l = l;
       Lexer  import_l = {0};
       Parser import_p = *p;
       import_p.lexer = &import_l;
-      FFV_File import_file;
-      size_t save_point = nob_temp_save();
-      import_file.path = nob_temp_sv_to_cstr(nob_sv_from_parts(t.ident.data, t.ident.len));
+      FFV_File import_file = { .path = file_path };
 
       if (!ffv_read_file(import_file.path, &import_file, NULL)) {
         fprintf(stderr, Loc_Fmt" [ERROR] Failed to import file: %s\n", Loc_Arg(t.loc), import_file.path);
@@ -130,7 +136,7 @@ bool parser_step(Parser *p, bool *done) {
 
       lexer_init(import_p.lexer, import_file.path, import_file.data, import_file.len);
 
-      if (!parser_parse_and_backpatch(&import_p)) {
+      if (!parser_parse(&import_p)) {
         fprintf(stderr, Loc_Fmt" [ERROR] Failed to parse file: %s\n", Loc_Arg(t.loc), import_file.path);
         ffv_close_read(&import_file);
         nob_temp_rewind(save_point);
@@ -149,6 +155,8 @@ bool parser_step(Parser *p, bool *done) {
 
   case TOK_LABEL: {
     Label *label = parser_get_label_by_name(p, t.ident);
+    // fprintf(stderr, Loc_Fmt" [DEBUG] Hit label: "CIAO_SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
+    // fprintf(stderr, Loc_Fmt" [DEBUG] Referenced: %s\n", Loc_Arg(t.loc), !label?"false":"true" );
     if (label != NULL) {
       if (label->found) {
         fprintf(stderr, Loc_Fmt" [ERROR] Redefining label that already exists: "CIAO_SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
@@ -171,6 +179,11 @@ bool parser_step(Parser *p, bool *done) {
       Op_Code op = { .kind = OP_CODE_PUSH };
       if (!lexer_expect_next_one(l, TOK_INTEGER, &t)) return false;
       op.data.push.value = t.integer;
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("drop"))) {
+      Op_Code op = { .kind = OP_CODE_DROP };
       return ciao_da_push(ops, op);
     }
 
@@ -281,6 +294,52 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
+    
+    if (ciao_sv_eq(t.ident, svz("fopen"))) {
+      if (!lexer_expect_next_one(l, TOK_IDENT, &t)) {
+        fprintf(stderr, Loc_Fmt" [NOTE] Valid fopen instructions are: READ_WRITE | READ | WRITE\n", Loc_Arg(t.loc));
+        return false;
+      }
+      ui8 perm = 0;
+      if (ciao_sv_eq(t.ident, svz("READ_WRITE"))) {
+        perm = FOPEN_PERM_READ_WRITE;
+      } else if (ciao_sv_eq(t.ident, svz("READ"))) {
+        perm = FOPEN_PERM_READ;
+      } else if (ciao_sv_eq(t.ident, svz("WRITE"))) {
+        perm = FOPEN_PERM_WRITE;
+      } else {
+        fprintf(stderr, Loc_Fmt" [ERROR] Invalid fopen instructions provided: "CIAO_SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
+        fprintf(stderr, Loc_Fmt" [NOTE] Valid fopen instructions are: READ_WRITE | READ | WRITE\n", Loc_Arg(t.loc));
+      }
+      Op_Code op = { .kind = OP_CODE_FILE_OPEN, .data.file_open.perm = perm };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("fclose"))) {
+      Op_Code op = { .kind = OP_CODE_FILE_CLOSE };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("fwrite"))) {
+      Op_Code op = { .kind = OP_CODE_FILE_WRITE };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("fputc"))) {
+      Op_Code op = { .kind = OP_CODE_FILE_PUT_CHAR };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("fputz"))) {
+      Op_Code op = { .kind = OP_CODE_FILE_PUT_ZSTR };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("perror"))) {
+      Op_Code op = { .kind = OP_CODE_PRINT_ERROR_MESSAGE };
+      return ciao_da_push(ops, op);
+    }
+
     if (ciao_sv_eq(t.ident, svz("call"))
       || ciao_sv_eq(t.ident, svz("jmp"))
       || ciao_sv_eq(t.ident, svz("jnz"))
@@ -304,6 +363,7 @@ bool parser_step(Parser *p, bool *done) {
         Patch_Request patch = {
           .label_id = label->id,
           .op_index = ops->len,
+          .name = label->name,
           .loc = t.loc,
         };
         if (!ciao_da_push(&p->patches, patch)) return false;
@@ -335,8 +395,20 @@ bool parser_backpatch(Parser *p) {
   Patch_Request pr;
   while (ciao_da_pop(&p->patches, &pr)) {
     Label *label = parser_get_label_by_id(p, pr.label_id);
+    if (!label) label = parser_get_label_by_name(p, pr.name);
     if (!label || !label->found) {
-      fprintf(stderr, Loc_Fmt" [ERROR] Referencing label that does not exist\n", Loc_Arg(pr.loc));
+      fprintf(stderr, Loc_Fmt" [ERROR] Referencing label that does not exist: "CIAO_SV_Fmt"(%zu)\n", Loc_Arg(pr.loc), CIAO_SV_Arg(pr.name), pr.label_id);
+      // if (label) {
+      //   fprintf(stderr, "    [NOTE] Label is referenced but location is unknown\n");
+      // }
+      // ciao_da_foreach(Label, it, &p->labels) {
+      //   // if (ciao_sv_eq_sv(it->name, pr.name)) {
+      //   if (it->id == pr.label_id) {
+      //     fprintf(stderr, "    [NOTE] Label: "CIAO_SV_Fmt"(%zu) MATCH\n", CIAO_SV_Arg(it->name), it->id);
+      //   } else {
+      //     fprintf(stderr, "    [NOTE] Label: "CIAO_SV_Fmt"(%zu)\n", CIAO_SV_Arg(it->name), it->id);
+      //   }
+      // }
       return false;
     }
     p->ops.items[pr.op_index].data.jmp.addr = label->op_index;
@@ -344,7 +416,7 @@ bool parser_backpatch(Parser *p) {
   return true;
 }
 
-bool parser_parse_and_backpatch(Parser *p) {
+bool parser_parse(Parser *p) {
   bool result = true;
   while (result) {
     bool done = false;
@@ -352,7 +424,9 @@ bool parser_parse_and_backpatch(Parser *p) {
     if (done) break;
     if (!result) return false;
   }
-
-  result = parser_backpatch(p);
   return result;
+}
+
+bool parser_parse_and_backpatch(Parser *p) {
+  return parser_parse(p) && parser_backpatch(p);
 }
