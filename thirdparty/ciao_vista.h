@@ -60,6 +60,8 @@ typedef struct Ciao_String_View {
   size_t len;       ///< Length of the string in bytes.
 } Ciao_String_View;
 
+#define Ciao_Vista Ciao_String_View
+
 /**
  * Constructs a Ciao_String_View from a pointer and length.
  *
@@ -339,6 +341,27 @@ bool ciao_sv_eq_sv_ascii_ignore_case(Ciao_String_View a, Ciao_String_View b);
  */
 bool ciao_sv_eq_zstr(Ciao_String_View a, const char *b);
 
+/*
+ * With a given allocator function, attempt to allocate
+ * a new zero/null terminate string from the SV.
+ *
+ * @param sv String view for making null terminated string
+ * @param alloc Allocator function to use (using malloc signature)
+ * @return null terminated string or NULL if allocation failed
+ */
+char *ciao_sv_to_zstr(Ciao_String_View sv, void *(*alloc)(size_t));
+
+/*
+ * Attempts to copy string view into given buffer with
+ * a null terminator. Writes as many bytes as it can into
+ * the buffer with an end null terminator.
+ *
+ * @param sv String view for making null terminated string
+ * @param alloc Allocator function to use (using malloc signature)
+ * @return number of bytes written into buffer (not counting null byte)
+ */
+size_t ciao_sv_copy_to_buffer(Ciao_String_View sv, char *buffer, size_t buffer_capacity);
+
 /**
  * Checks if two null-terminated strings are equal.
  *
@@ -380,6 +403,7 @@ size_t ciao_zstr_len(const char *zstr);
 #define __CIAO_VISTA_STRIP_PREFIX
 
 #define String_View Ciao_String_View
+#define Vista Ciao_String_View
 #define sv_from_parts ciao_sv_from_parts
 #define SV_Fmt CIAO_SV_Fmt
 #define SV_Arg CIAO_SV_Arg
@@ -411,6 +435,8 @@ size_t ciao_zstr_len(const char *zstr);
 #define sv_eq_sv ciao_sv_eq_sv
 #define sv_eq_sv_ascii_ignore_case ciao_sv_eq_sv_ascii_ignore_case
 #define sv_eq_zstr ciao_sv_eq_zstr
+#define sv_to_zstr ciao_sv_to_zstr
+#define sv_copy_to_buffer ciao_sv_copy_to_buffer
 #define zstr_eq ciao_zstr_eq
 #define zstr_has_suffix ciao_zstr_has_suffix
 #define zstr_has_prefix ciao_zstr_has_prefix
@@ -501,13 +527,13 @@ Ciao_String_View ciao_sv_chop_right(Ciao_String_View *sv, size_t n) {
 }
 
 Ciao_String_View ciao_sv_chop_by_char(Ciao_String_View *sv, char delim) {
-  Ciao_String_View left;
+  Ciao_String_View left = CIAO_SV_NULL;
   ciao_sv_split_by_char(*sv, delim, &left, sv);
   return left;
 }
 
 Ciao_String_View ciao_sv_chop_by_sv(Ciao_String_View *sv, Ciao_String_View delim) {
-  Ciao_String_View left;
+  Ciao_String_View left = CIAO_SV_NULL;
   ciao_sv_split_by_sv(*sv, delim, &left, sv);
   return left;
 }
@@ -663,6 +689,27 @@ bool ciao_sv_eq_zstr(Ciao_String_View a, const char *b) {
     if (a.data[i] != b[i]) return false;
   }
   return true;
+}
+
+char *ciao_sv_to_zstr(Ciao_String_View sv, void *(*alloc)(size_t)) {
+  if (!alloc) return NULL;
+  char *zstr = (char*)alloc(sv.len + 1);
+  if (!zstr) return NULL;
+  ciao_sv_copy_to_buffer(sv, zstr, sv.len + 1);
+  return zstr;
+}
+
+size_t ciao_sv_copy_to_buffer(Ciao_String_View sv, char *buffer, size_t buffer_capacity) {
+  if (sv.data == NULL) return 0;
+  if (!buffer || buffer_capacity == 0) return 0;
+
+  size_t n = sv.len < buffer_capacity-1 ? sv.len : buffer_capacity-1;
+  for (size_t i = 0; i < n; ++i) {
+    buffer[i] = sv.data[i];
+  }
+  buffer[n] = '\0';
+
+  return n;
 }
 
 bool ciao_zstr_eq(const char *a, const char *b) {
