@@ -180,7 +180,7 @@ bool vm_mem_load(VMachine *vm) {
   }
   ui16 addr = vm_stack_pop_ui16(vm);
   si16 value;
-  memcpy(&value, vm->memory.start+addr, sizeof(value));
+  memcpy(&value, (ui8*)vm->memory.start+addr, sizeof(value));
   return vm_stack_push_si16(vm, value);
 }
 
@@ -208,9 +208,9 @@ bool vm_mem_alloc(VMachine *vm) {
   }
   ui16 count = vm_stack_pop_ui16(vm);
   count += count % sizeof(ui16);
-  void *ptr = dieq_mem_alloc(&vm->memory, count);
+  ui8 *ptr = dieq_mem_alloc(&vm->memory, count);
   if (ptr == NULL) return vm_stack_push_si16(vm, 0);
-  ui16 addr = (ui16)(ptr - vm->memory.start);
+  ui16 addr = (ui16)(ptr - (ui8*)vm->memory.start);
   return vm_stack_push(vm, &addr);
 }
 

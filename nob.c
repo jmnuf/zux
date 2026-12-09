@@ -47,6 +47,12 @@ void cc_debug_info(Cmd *cmd) {
   cmd_append(cmd, "-fsanitize=address,undefined");
 }
 
+void cc_flags(Cmd *cmd) {
+  cmd_append(cmd, "-Wall", "-Wextra");
+  cmd_append(cmd, "-Werror=switch-enum", "-Werror=switch");
+  cmd_append(cmd, "-pedantic");
+}
+
 const char *input_paths[] = {
   "./src/zuxc.c",
   "./src/zuxm.c",
@@ -99,8 +105,7 @@ bool build_lexer_obj(Cmd *cmd, Procs *procs, Flags flags) {
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
     cmd_append(cmd, "cc");
-    cmd_append(cmd, "-Wall", "-Wextra");
-    cmd_append(cmd, "-Werror=switch-enum");
+    cc_flags(cmd);
     cmd_append(cmd, "-c");
     cmd_append(cmd, "-o", output_path);
     cmd_append(cmd, "./src/lexer.c");
@@ -129,7 +134,7 @@ bool build_parser_obj(Cmd *cmd, Procs *procs, Flags flags) {
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
     cmd_append(cmd, "cc");
-    cmd_append(cmd, "-Wall", "-Wextra", "-Werror=switch-enum");
+    cc_flags(cmd);
     cmd_append(cmd, "-c");
     cmd_append(cmd, "-o", output_path);
     cmd_append(cmd, "./src/parsing.c");
@@ -161,7 +166,7 @@ bool build_zuxc(Cmd *cmd, Procs *procs, Flags flags) {
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
     cmd_append(cmd, "cc");
-    cmd_append(cmd, "-Wall", "-Wextra", "-Werror=switch-enum");
+    cc_flags(cmd);
     cmd_append(cmd, "-o", output_path);
 
     cmd_append(cmd, "./src/zuxc.c");
@@ -195,7 +200,7 @@ bool build_zuxm(Cmd *cmd, Procs *procs, Flags flags) {
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
     cmd_append(cmd, "cc");
-    cmd_append(cmd, "-Wall", "-Wextra", "-Werror=switch-enum");
+    cc_flags(cmd);
     cmd_append(cmd, "-o", output_path);
 
     cmd_append(cmd, "./src/zuxm.c");
