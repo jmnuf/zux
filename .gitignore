@@ -1,9 +1,13 @@
+# Build artifacts
 build/
-
 TAGS
-nob
 
+# Nob build system and some other random stuff
+nob
 *.old
 *.exe
 *.obj
 *.o
+
+# For local files to be ignored, if you want to locally have some scripts or other stuff
+.local/
