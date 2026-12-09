@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bytecode Spec</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="./thirdparty/highlight-js/styles/default.min.css" />
+    <script src="./thirdparty/highlight-js/highlight.min.js"></script>
+    <script>hljs.highlightAll();</script>
+  </head>
+  <body class="align-center">
+    <h1 class="pt-2">Bytecode File Spec</h1>
+    <section>
+    <p>This is the current projected spec for the bytecode file. This hasn't been implemented and is just acts as the planned format. Any format changes after first implemented will be preserved for posterity and not just left to git history.</p>
+      <table class="bg-white txt-black">
+        <caption class="txt-white">Bytecode Sections</caption>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Size</th>
+            <th>C construct</th>
+            <th>Purpose/Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Magic Bytes</td>
+            <td>4 bytes</td>
+            <td><pre><code class="language-c">char magic[4] = "ZUX@";</code></pre></td>
+            <td>Magic bytes are the ASCII text "ZUX@".</td>
+          </tr>
+          <tr>
+            <td>Version</td>
+            <td>1 byte</td>
+            <td><pre><code class="language-c">uint8_t version;</code></pre></td>
+            <td>Version number, we don't expect to surpass 255 versions. If we do, RIP</td>
+          </tr>
+          <tr>
+            <td>Placement Table</td>
+            <td>40 bytes</td>
+            <td><pre><code class="language-c">struct {
+   uint32_t code_start;
+   uint32_t code_length;
+   uint32_t data_start;
+   uint32_t data_length;
+   uint32_t reserved_space[6];
+} placement_table;</code></pre></td>
+            <td>Placement table with the offsets and lengths for the code and data sections.<br>We have reserved space for the possibility of future expansions to the file format.</td>
+          </tr>
+          <tr>
+            <td>Code</td>
+            <td>Varied</td>
+            <td><pre><code class="language-c">uint8_t code[];</code></pre></td>
+            <td>Packed instructions to execute.</td>
+          </tr>
+          <tr>
+            <td>Data</td>
+            <td>Varied</td>
+            <td><pre><code class="language-c">uint8_t data[];</code></pre></td>
+            <td>Saved data for use of the executable and is not allowed to be edited by the program.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+    <section>
+      <h2>Magic Bytes "ZUX!" -> "ZUX@"</h2>
+      <p>
+        The magic bytes used to be "ZUX!" at the start of the project, but have decided on using a new magic bytes set to properly distinguish the fact that once the base implementation for a proper file format it's different from before so. We'll still kinda support the previous format in the way that if "ZUX!" is found as the magic numbers, then the interpreter will assume that the rest of the file is just instructions with no other sections. Might be useful in the future?<br>
+        The official move will be done, once all operation codes are setup and decided upon. Until such thing is done, the file format is expected to break previous iterations of compiled bytecode.
+      </p>
+    </section>
+  </body>
+</html>
