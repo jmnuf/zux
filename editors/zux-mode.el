@@ -54,6 +54,9 @@ Add additional keywords to this list."
     (modify-syntax-entry ?` "." table)
     (modify-syntax-entry ?' "." table)
     (modify-syntax-entry ?_ "w" table)
+
+    (modify-syntax-entry ?/ ". 12" table)
+    (modify-syntax-entry ?\n ">" table)
     table)
   "Syntax table for `zux-mode'.")
 
@@ -207,8 +210,9 @@ Add additional keywords to this list."
               #'zux-indent-line)
 
   ;; Basic editing configuration.
-  (setq-local comment-start nil)
-  (setq-local comment-end nil)
+  (setq-local comment-start "//")
+  (setq-local comment-end "")
+  (setq-local comment-start-skip "//+\\s-*")
 
   (setq-local tab-width zux-indent-offset)
   (setq-local indent-tabs-mode nil))
