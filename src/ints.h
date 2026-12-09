@@ -12,6 +12,8 @@ typedef int8_t   si8;
 typedef uint16_t ui16;
 typedef int16_t  si16;
 
+#define SI8_MAX  INT8_MAX
+#define UI8_MAX  UINT8_MAX
 #define SI16_MAX INT16_MAX
 #define SI16_MIN INT16_MIN
 #define UI16_MAX UINT16_MAX

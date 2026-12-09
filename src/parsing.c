@@ -336,6 +336,21 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
+    if (ciao_sv_eq(t.ident, svz("fread"))) {
+      Op_Code op = { .kind = OP_CODE_FILE_READ };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("fgetc"))) {
+      Op_Code op = { .kind = OP_CODE_FILE_GET_CHAR };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("fsize"))) {
+      Op_Code op = { .kind = OP_CODE_FILE_SIZE };
+      return ciao_da_push(ops, op);
+    }
+
     if (ciao_sv_eq(t.ident, svz("perror"))) {
       Op_Code op = { .kind = OP_CODE_PRINT_ERROR_MESSAGE };
       return ciao_da_push(ops, op);

@@ -294,6 +294,12 @@ const char *vm_opcode_name(Op_Code_Kind kind) {
     return "OP_CODE_FILE_PUT_CHAR";
   case OP_CODE_FILE_PUT_ZSTR:
     return "OP_CODE_FILE_PUT_ZSTR";
+  case OP_CODE_FILE_READ:
+    return "OP_CODE_FILE_READ";
+  case OP_CODE_FILE_GET_CHAR:
+    return "OP_CODE_FILE_GET_CHAR";
+  case OP_CODE_FILE_SIZE:
+    return "OP_CODE_FILE_SIZE";
   }
 
   return "INVALID_OP_CODE";
@@ -629,6 +635,87 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
         if (!vm_stack_push(vm, &vfd))   nob_return_defer(132);
         if (!vm_stack_push_si16(vm, 0)) nob_return_defer(132);
       }
+    } break;
+
+    // [ fd, buf, buf_len ] -> [ fd, n, err ]
+    case OP_CODE_FILE_READ: {
+      if (vm_stack_count(vm) < 3) {
+        fprintf(stderr, "File read instruction expected 3 elements but there's only: %zu.\n", vm_stack_count(vm));
+        nob_return_defer(3);
+      }
+      ui16 count = vm_stack_pop_ui16(vm);
+      ui8 *addr  = vm_stack_pop_ptr(vm);
+      ui16 vfd   = vm_stack_pop_ui16(vm);
+
+      ui16 n, err;
+      int fd = (int)vfd;
+      ssize_t err_or_n = read(fd, addr, count);
+      if (err_or_n < 0) {
+        err = (ui16)errno;
+        n = 0;
+      } else {
+        err = 0;
+        n = (ui16)err_or_n;
+      }
+      if (!vm_stack_push(vm, &vfd)) nob_return_defer(132);
+      if (!vm_stack_push(vm, &n))   nob_return_defer(132);
+      if (!vm_stack_push(vm, &err)) nob_return_defer(132);
+    } break;
+
+    // [ fd ] -> [ fd, char, n, err ]
+    case OP_CODE_FILE_GET_CHAR: {
+      if (vm_stack_is_empty(vm)) {
+        fprintf(stderr, "File get char instruction expected file descriptor but the stack is empty.\n");
+        nob_return_defer(3);
+      }
+      ui16 vfd = vm_stack_pop_ui16(vm);
+
+      int fd = (int)vfd;
+      unsigned char ch = 0;
+      ssize_t err_or_n = read(fd, &ch, 1);
+      ui16 err;
+      ui16 val, count;
+      if (err_or_n < 0) {
+        err = (ui16)errno;
+        val = 0;
+        count = 0;
+      } else {
+        if (err_or_n == 0) val = UI8_MAX + 1;
+        else val = (ui16)ch;
+        count = 1;
+        err = 0;
+      }
+      if (!vm_stack_push(vm, &vfd))   nob_return_defer(132);
+      if (!vm_stack_push(vm, &val))   nob_return_defer(132);
+      if (!vm_stack_push(vm, &count)) nob_return_defer(132);
+      if (!vm_stack_push(vm, &err))   nob_return_defer(132);
+    } break;
+
+    // [ fd ] -> [ fd, size, err ]
+    case OP_CODE_FILE_SIZE: {
+      if (vm_stack_is_empty(vm)) {
+        fprintf(stderr, "File size instruction expected file descriptor but the stack is empty.\n");
+        nob_return_defer(3);
+      }
+      ui16 vfd = vm_stack_pop_ui16(vm);
+      ui16 size, err;
+      int fd = (int)vfd;
+      struct stat st;
+      if (fstat(fd, &st) < 0) {
+        err = (ui16)errno;
+        size = 0;
+      } else {
+        if (st.st_size >= UI16_MAX) {
+          err = EOVERFLOW;
+          size = 0;
+        } else {
+          err = 0;
+          size = (ui16)st.st_size;
+        }
+      }
+      if (!vm_stack_push(vm, &vfd))  nob_return_defer(132);
+      if (!vm_stack_push(vm, &size)) nob_return_defer(132);
+      if (!vm_stack_push(vm, &err))  nob_return_defer(132);
     } break;
     }
   }

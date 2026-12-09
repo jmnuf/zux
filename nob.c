@@ -49,8 +49,9 @@ void cc_debug_info(Cmd *cmd) {
 
 void cc_flags(Cmd *cmd) {
   cmd_append(cmd, "-Wall", "-Wextra");
-  cmd_append(cmd, "-Werror=switch-enum", "-Werror=switch");
   cmd_append(cmd, "-pedantic");
+  cmd_append(cmd, "-Werror=switch-enum", "-Werror=switch");
+  cmd_append(cmd, "-Werror=format");
 }
 
 const char *input_paths[] = {
