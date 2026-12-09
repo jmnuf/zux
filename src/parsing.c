@@ -117,10 +117,27 @@ bool parser_step(Parser *p, bool *done) {
       size_t save_point = nob_temp_save();
       const char *file_path = nob_temp_sv_to_cstr(nob_sv_from_parts(t.ident.data, t.ident.len));
       if (!nob_file_exists(file_path)) {
-        fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: %s\n", Loc_Arg(t.loc), file_path);
         nob_temp_rewind(save_point);
-        return false;
-        // nob_temp_running_executable_path
+        Ciao_Vista v = t.ident;
+        file_path = nob_temp_sprintf("libs/"SV_Fmt, CIAO_SV_Arg(v));
+        if (!nob_file_exists(file_path)) {
+          nob_temp_rewind(save_point);
+          file_path = nob_temp_sprintf("modules/"CIAO_SV_Fmt, CIAO_SV_Arg(v));
+          if (!nob_file_exists(file_path)) {
+            const char *exe_path = nob_temp_running_executable_path();
+            if (*exe_path == '\0') {
+              nob_temp_rewind(save_point);
+              fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: "SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(v));
+              return false;
+            }
+            file_path = nob_temp_sprintf("%s/libs/"CIAO_SV_Fmt, exe_path, CIAO_SV_Arg(v));
+            if (!nob_file_exists(file_path)) {
+              nob_temp_rewind(save_point);
+              fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: "SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(v));
+              return false;
+            }
+          }
+        }
       }
       Lexer *stored_l = l;
       Lexer  import_l = {0};
