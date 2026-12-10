@@ -119,10 +119,10 @@ bool parser_step(Parser *p, bool *done) {
       if (!nob_file_exists(file_path)) {
         nob_temp_rewind(save_point);
         Ciao_Vista v = t.ident;
-        file_path = nob_temp_sprintf("libs/"SV_Fmt, CIAO_SV_Arg(v));
+        file_path = nob_temp_sprintf("libs/"Vista_Fmt, Vista_Arg(v));
         if (!nob_file_exists(file_path)) {
           nob_temp_rewind(save_point);
-          file_path = nob_temp_sprintf("modules/"CIAO_SV_Fmt, CIAO_SV_Arg(v));
+          file_path = nob_temp_sprintf("modules/"Vista_Fmt, Vista_Arg(v));
           if (!nob_file_exists(file_path)) {
             const char *exe_path = nob_temp_running_executable_path();
             if (*exe_path == '\0') {
@@ -130,7 +130,7 @@ bool parser_step(Parser *p, bool *done) {
               fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: "SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(v));
               return false;
             }
-            file_path = nob_temp_sprintf("%s/libs/"CIAO_SV_Fmt, exe_path, CIAO_SV_Arg(v));
+            file_path = nob_temp_sprintf("%s/.zux-libs/"Vista_Fmt, exe_path, Vista_Arg(v));
             if (!nob_file_exists(file_path)) {
               nob_temp_rewind(save_point);
               fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: "SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(v));
