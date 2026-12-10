@@ -528,6 +528,7 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       printf("ERROR(%d): %s\n", err, message);
     } break;
 
+    // [ file_path_zstr ] -> [ fd, errno ]
     case OP_CODE_FILE_OPEN: {
       if (vm_stack_is_empty(vm)) {
         fprintf(stderr, "File open instruction expected a zstr ptr but the stack is empty.\n");
@@ -548,20 +549,20 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
         break;
       }
       int fd = open(zstr, oflag);
+      ui16 err;
       if (fd < 0) {
-        ui16 e = (ui16)errno;
+        err = (ui16)errno;
         if (!vm_stack_push_ui16(vm, 0)) nob_return_defer(132);
         if (!vm_stack_push(vm, &e))     nob_return_defer(132);
         break;
       }
       if (fd >= UI16_MAX) {
+        err = (ui16)ENFILE;
         close(fd);
-        fprintf(stderr, "[ERROR,internal] Fd number is too large\n");
-        nob_return_defer(14);
       }
       ui16 vfd = (ui16)fd;
-      if (!vm_stack_push(vm, &vfd))   nob_return_defer(132);
-      if (!vm_stack_push_ui16(vm, 0)) nob_return_defer(132);
+      if (!vm_stack_push(vm, &vfd)) nob_return_defer(132);
+      if (!vm_stack_push(vm, &err)) nob_return_defer(132);
     } break;
 
     case OP_CODE_FILE_CLOSE: {
@@ -637,19 +638,19 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       }
     } break;
 
-    // [ fd, buf, buf_len ] -> [ fd, n, err ]
+    // [ fd, buf, buf_len ] -> [ fd, buf, buf_len, n, err ]
     case OP_CODE_FILE_READ: {
       if (vm_stack_count(vm) < 3) {
         fprintf(stderr, "File read instruction expected 3 elements but there's only: %zu.\n", vm_stack_count(vm));
         nob_return_defer(3);
       }
       ui16 count = vm_stack_pop_ui16(vm);
-      ui8 *addr  = vm_stack_pop_ptr(vm);
+      ui16 addr  = vm_stack_pop_ui16(vm);
       ui16 vfd   = vm_stack_pop_ui16(vm);
-
+      ui8 *buf = (ui8*)vm->memory.start + addr;
       ui16 n, err;
       int fd = (int)vfd;
-      ssize_t err_or_n = read(fd, addr, count);
+      ssize_t err_or_n = read(fd, buf, count);
       if (err_or_n < 0) {
         err = (ui16)errno;
         n = 0;
@@ -658,6 +659,8 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
         n = (ui16)err_or_n;
       }
       if (!vm_stack_push(vm, &vfd)) nob_return_defer(132);
+      if (!vm_stack_push(vm, &addr)) nob_return_defer(132);
+      if (!vm_stack_push(vm, &count)) nob_return_defer(132);
       if (!vm_stack_push(vm, &n))   nob_return_defer(132);
       if (!vm_stack_push(vm, &err)) nob_return_defer(132);
     } break;

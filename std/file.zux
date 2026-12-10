@@ -1,0 +1,36 @@
+
+// @destructive consumes inputs
+// @arg src_path [ zstr ] path to file to read
+// @returns [ ptr, ui16, bool ] pointer to read bytes and also the amount of bytes read, with at the top if we succeeded
+:file_read_all
+  fopen
+  dup jz __file_read_all__opened
+  perror drop
+  jmp __file_read_all__error_return
+:__file_read_all__opened drop
+  fsize
+  dup jz __file_read_all__got_size
+  perror drop fclose
+  jmp __file_read_all__error_return
+:__file_read_all__got_size drop
+  dup malloc // [ fd, len, ptr ]
+  dup jnz __file_read_all__malloced
+  drop @zstr `Out of Memory\n'
+  pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar drop
+  drop fclose
+  jmp __file_read_all__error_return
+:__file_read_all__malloced
+  swap fread // [ fd, ptr, len, n, errno ]
+  dup jz __file_read_all__read_bytes
+  perror drop drop
+  mfree fclose
+  jmp __file_read_all__error_return
+:__file_read_all__read_bytes drop
+  drop // [ fd, ptr, len ]
+  brot fclose
+  @true
+  ret
+:__file_read_all__error_return
+  push 0 push 0 // NULL ptr, length 0
+  @false
+  ret

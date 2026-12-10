@@ -107,6 +107,16 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
+    if (ciao_sv_eq(t.ident, svz("true"))) {
+      Op_Code op = { .kind = OP_CODE_PUSH, .data.push.value = 1 };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("false"))) {
+      Op_Code op = { .kind = OP_CODE_PUSH, .data.push.value = 0 };
+      return ciao_da_push(ops, op);
+    }
+
     if (ciao_sv_eq(t.ident, svz("import"))) {
       if (!lexer_expect_next_one(l, TOK_STRING, &t)) return false;
       // TODO: We need to store what files we have read and then do nothing if we have read it
