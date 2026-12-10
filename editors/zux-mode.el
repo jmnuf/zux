@@ -53,7 +53,7 @@ Add additional keywords to this list."
     ;; Delimiters are handled by syntax propertization.
     (modify-syntax-entry ?` "." table)
     (modify-syntax-entry ?' "." table)
-    (modify-syntax-entry ?_ "w" table)
+    (modify-syntax-entry ?_ "_" table)
 
     (modify-syntax-entry ?/ ". 12" table)
     (modify-syntax-entry ?\n ">" table)
