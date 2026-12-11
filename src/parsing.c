@@ -140,7 +140,8 @@ bool parser_step(Parser *p, bool *done) {
               fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: "SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(v));
               return false;
             }
-            file_path = nob_temp_sprintf("%s/.zux-libs/"Vista_Fmt, exe_path, Vista_Arg(v));
+            const char *exe_dir = nob_temp_dir_name(exe_path);
+            file_path = nob_temp_sprintf("%s/.zux-libs/"Vista_Fmt, exe_dir, Vista_Arg(v));
             if (!nob_file_exists(file_path)) {
               nob_temp_rewind(save_point);
               fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: "SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(v));
