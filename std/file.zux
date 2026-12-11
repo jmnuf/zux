@@ -1,9 +1,11 @@
+// Helper functions for quick file operations, like reading an entire file or writing to a file quickly
 
 // @destructive consumes inputs
+// @stack [ path ] -> [ content, len, boolean ]
 // @arg src_path [ zstr ] path to file to read
 // @returns [ ptr, ui16, bool ] pointer to read bytes and also the amount of bytes read, with at the top if we succeeded
 :file_read_all
-  fopen
+  fopen READ
   dup jz __file_read_all__opened
   perror drop
   jmp __file_read_all__error_return
@@ -32,5 +34,31 @@
   ret
 :__file_read_all__error_return
   push 0 push 0 // NULL ptr, length 0
+  @false
+  ret
+
+// @destructive consumes inputs
+// @stack [ ptr, len, path ] -> [ boolean ]
+// @arg path file to write to
+// @arg len buffer length
+// @arg ptr buffer
+// @returns boolean saying whether or not it succeeded
+:file_write_all // [ content, len, path ] -> [ bool ]
+  fopen WRITE
+  dup jnz __file_write_all__open_failed
+  drop frot // [ content, len, fd ] -> [ fd, content, len ]
+  fwrite // [ fd, content, len ] -> [ fd, error ]
+  dup jnz __file_write_all__fwrite_failed
+  drop
+  fclose
+  @true
+  ret
+:__file_write_all__fwrite_failed
+  perror
+  fclose
+  @false
+  ret
+:__file_write_all__open_failed
+  perror
   @false
   ret
