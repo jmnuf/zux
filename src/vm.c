@@ -284,6 +284,8 @@ const char *vm_opcode_name(Op_Code_Kind kind) {
     return "OP_CODE_PPTR";
   case OP_CODE_PRINT_ERROR_MESSAGE:
     return "OP_CODE_PRINT_ERROR_MESSAGE";
+  case OP_CODE_PBUF:
+    return "OP_CODE_PBUF";
   case OP_CODE_FILE_OPEN:
     return "OP_CODE_FILE_OPEN";
   case OP_CODE_FILE_CLOSE:
@@ -522,10 +524,23 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
     case OP_CODE_PRINT_ERROR_MESSAGE: {
       if (vm_stack_is_empty(vm)) {
         fprintf(stderr, "Print error message instruction expected an error number but the stack is empty.\n");
+        nob_return_defer(3);
       }
       int err = (int)vm_stack_pop_ui16(vm);
       const char *message = strerror(err);
       printf("ERROR(%d): %s\n", err, message);
+    } break;
+
+    // [ buf, buf_size ] -> [ ]
+    case OP_CODE_PBUF: {
+      if (vm_stack_count(vm) < 2) {
+        fprintf(stderr, "Print buffer instruction expected 2 elements but the stack has %zu.\n", vm_stack_count(vm));
+        nob_return_defer(3);
+      }
+      ui16 buf_size = vm_stack_pop_ui16(vm);
+      ui8 *buf      = vm_stack_pop_ptr(vm);
+      Ciao_Vista v  = ciao_sv_from_parts((const char*)buf, buf_size);
+      printf(SV_Fmt, Vista_Arg(v));
     } break;
 
     // [ file_path_zstr ] -> [ fd, errno ]
@@ -549,12 +564,9 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
         break;
       }
       int fd = open(zstr, oflag);
-      ui16 err;
+      ui16 err = 0;
       if (fd < 0) {
         err = (ui16)errno;
-        if (!vm_stack_push_ui16(vm, 0)) nob_return_defer(132);
-        if (!vm_stack_push(vm, &e))     nob_return_defer(132);
-        break;
       }
       if (fd >= UI16_MAX) {
         err = (ui16)ENFILE;
@@ -574,6 +586,7 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       close(fd);
     } break;
 
+    // [ fd, buf, buf_len ] -> [ fd, err ]
     case OP_CODE_FILE_WRITE: {
       if (vm_stack_count(vm) < 3) {
         fprintf(stderr, "File write instruction expected 3 elements but there's only: %zu.\n", vm_stack_count(vm));
