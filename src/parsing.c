@@ -125,26 +125,40 @@ bool parser_step(Parser *p, bool *done) {
       //   return false;
       // }
       size_t save_point = nob_temp_save();
-      const char *file_path = nob_temp_sv_to_cstr(nob_sv_from_parts(t.ident.data, t.ident.len));
+      const char *file_name;
+      if (ciao_sv_has_zstr_suffix(t.ident, ".zux")) {
+        file_name = nob_temp_sv_to_cstr(nob_sv_from_parts(t.ident.data, t.ident.len));
+      } else {
+        file_name = nob_temp_sprintf(Vista_Fmt".zux", Vista_Arg(t.ident));
+      }
+      const char *file_path = file_name;
       if (!nob_file_exists(file_path)) {
-        nob_temp_rewind(save_point);
-        Ciao_Vista v = t.ident;
-        file_path = nob_temp_sprintf("libs/"Vista_Fmt, Vista_Arg(v));
-        if (!nob_file_exists(file_path)) {
+        if (ciao_sv_has_zstr_prefix(svz(file_path), "./") || ciao_sv_has_zstr_prefix(svz(file_path), "../")) {
           nob_temp_rewind(save_point);
-          file_path = nob_temp_sprintf("modules/"Vista_Fmt, Vista_Arg(v));
+          fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: "Vista_Fmt"\n",
+            Loc_Arg(t.loc), Vista_Arg(t.ident));
+          return false;
+        }
+        size_t save_point2 = nob_temp_save();
+        file_path = nob_temp_sprintf("libs/%s", file_name);
+        if (!nob_file_exists(file_path)) {
+          nob_temp_rewind(save_point2);
+          file_path = nob_temp_sprintf("modules/%s", file_name);
           if (!nob_file_exists(file_path)) {
+            nob_temp_rewind(save_point2);
             const char *exe_path = nob_temp_running_executable_path();
             if (*exe_path == '\0') {
               nob_temp_rewind(save_point);
-              fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: "SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(v));
+              fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: "Vista_Fmt"\n",
+                Loc_Arg(t.loc), Vista_Arg(t.ident));
               return false;
             }
             const char *exe_dir = nob_temp_dir_name(exe_path);
-            file_path = nob_temp_sprintf("%s/.zux-libs/"Vista_Fmt, exe_dir, Vista_Arg(v));
+            file_path = nob_temp_sprintf("%s/.zux-libs/%s", exe_dir, file_name);
             if (!nob_file_exists(file_path)) {
               nob_temp_rewind(save_point);
-              fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: "SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(v));
+              fprintf(stderr, Loc_Fmt" [ERROR] Attempting to import inexistent file: "Vista_Fmt"\n",
+                Loc_Arg(t.loc), Vista_Arg(t.ident));
               return false;
             }
           }
