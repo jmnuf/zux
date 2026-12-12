@@ -104,7 +104,9 @@ bool write_bytecode_file(const char *output_path, const Ops *ops) {
     case OP_CODE_PPTR: case OP_CODE_PRINT_ERROR_MESSAGE:
     case OP_CODE_MEM_LOAD: case OP_CODE_MEM_SAVE:
     case OP_CODE_MEM_ALLOC: case OP_CODE_MEM_FREE:
-    case OP_CODE_MEM_COPY: case OP_CODE_FILE_CLOSE:
+    case OP_CODE_MEM_COPY: case OP_CODE_MEM_LOAD_UI8:
+    case OP_CODE_MEM_LOAD_SI8: case OP_CODE_MEM_SAVE_UI8:
+    case OP_CODE_MEM_SAVE_SI8: case OP_CODE_FILE_CLOSE:
     case OP_CODE_FILE_WRITE: case OP_CODE_FILE_PUT_CHAR:
     case OP_CODE_FILE_PUT_ZSTR: case OP_CODE_FILE_READ:
     case OP_CODE_FILE_GET_CHAR: case OP_CODE_FILE_SIZE:

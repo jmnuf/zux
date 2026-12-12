@@ -268,8 +268,16 @@ const char *vm_opcode_name(Op_Code_Kind kind) {
     return "OP_CODE_MEM_FREE";
   case OP_CODE_MEM_LOAD:
     return "OP_CODE_MEM_LOAD";
+  case OP_CODE_MEM_LOAD_UI8:
+    return "OP_CODE_MEM_LOAD_UI8";
+  case OP_CODE_MEM_LOAD_SI8:
+    return "OP_CODE_MEM_LOAD_SI8";
   case OP_CODE_MEM_SAVE:
     return "OP_CODE_MEM_SAVE";
+  case OP_CODE_MEM_SAVE_UI8:
+    return "OP_CODE_MEM_SAVE_UI8";
+  case OP_CODE_MEM_SAVE_SI8:
+    return "OP_CODE_MEM_SAVE_SI8";
   case OP_CODE_MEM_COPY:
     return "OP_CODE_MEM_COPY";
   case OP_CODE_PU16:
@@ -452,12 +460,62 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       }
       break;
 
+    case OP_CODE_MEM_LOAD_UI8: {
+      if (vm_stack_is_empty(vm)) {
+        fprintf(stderr, "Load unsigned 8 bit integer instruction expected an pointer but the stack is empty.\n");
+        nob_return_defer(3);
+      }
+      ui8 *ptr = vm_stack_pop_ptr(vm);
+      ui8  val = *ptr;
+      if (!vm_stack_push_ui16(vm, val)) nob_return_defer(132);
+    } break;
+
+    case OP_CODE_MEM_LOAD_SI8: {
+      if (vm_stack_is_empty(vm)) {
+        fprintf(stderr, "Load signed 8 bit integer instruction expected an pointer but the stack is empty.\n");
+        nob_return_defer(3);
+      }
+      si8 *ptr = (si8*)vm_stack_pop_ptr(vm);
+      si8  val = *ptr;
+      if (!vm_stack_push_si16(vm, val)) nob_return_defer(132);
+    } break;
+
     case OP_CODE_MEM_SAVE:
       if (!vm_mem_save(vm)) {
         result = 139;
         goto defer;
       }
       break;
+
+    case OP_CODE_MEM_SAVE_UI8: {
+      if (vm_stack_count(vm) < 2) {
+        fprintf(stderr, "Save unsigned 8bit integer instruction expected an pointer but the stack is empty.\n");
+        nob_return_defer(3);
+      }
+      ui8  value = (ui8)vm_stack_pop_ui16(vm);
+      ui16 addr  = vm_stack_pop_ui16(vm);
+      if (addr == 0) {
+        fprintf(stderr, "Attempting to save value onto null pointer\n");
+        nob_return_defer(139);
+      }
+      ui8 *ptr = (ui8*)vm->memory.start + addr;
+      ptr[0] = value;
+    } break;
+
+    case OP_CODE_MEM_SAVE_SI8: {
+      if (vm_stack_count(vm) < 2) {
+        fprintf(stderr, "Save signed 8bit integer instruction expected an pointer but the stack is empty.\n");
+        nob_return_defer(3);
+      }
+      si8  value = (si8)vm_stack_pop_si16(vm);
+      ui16 addr  = vm_stack_pop_ui16(vm);
+      if (addr == 0) {
+        fprintf(stderr, "Attempting to save value onto null pointer\n");
+        nob_return_defer(139);
+      }
+      si8 *ptr = (si8*)((ui8*)vm->memory.start + addr);
+      ptr[0] = value;
+    } break;
 
     case OP_CODE_MEM_COPY: {
       if (vm_stack_count(vm) < 3) nob_return_defer(3);

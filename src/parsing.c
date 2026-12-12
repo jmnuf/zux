@@ -312,6 +312,16 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
+    if (ciao_sv_eq(t.ident, svz("msave_ui8"))) {
+      Op_Code op = { .kind = OP_CODE_MEM_SAVE_UI8 };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("msave_si8"))) {
+      Op_Code op = { .kind = OP_CODE_MEM_SAVE_SI8 };
+      return ciao_da_push(ops, op);
+    }
+
     if (ciao_sv_eq(t.ident, svz("mcopy"))) {
       Op_Code op = { .kind = OP_CODE_MEM_COPY };
       return ciao_da_push(ops, op);
@@ -319,6 +329,16 @@ bool parser_step(Parser *p, bool *done) {
 
     if (ciao_sv_eq(t.ident, svz("mload"))) {
       Op_Code op = { .kind = OP_CODE_MEM_LOAD };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("mload_ui8"))) {
+      Op_Code op = { .kind = OP_CODE_MEM_LOAD_UI8 };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("mload_si8"))) {
+      Op_Code op = { .kind = OP_CODE_MEM_LOAD_SI8 };
       return ciao_da_push(ops, op);
     }
 
