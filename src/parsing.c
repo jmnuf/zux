@@ -94,16 +94,27 @@ bool parser_step(Parser *p, bool *done) {
         return ciao_da_push(ops, op);
       }
 
+      size_t len = 0;
       bool last_add_res = ciao_da_push(ops, op);
-      for (size_t i = v.len; i > 0; --i) {
+      for (size_t i = v.len; i > 0; --i, ++len) {
         size_t index = i - 1;
         char c = v.data[index];
+        if (index != 0 && v.data[index-1] == '\\') {
+          if (c == 'n') {
+            c = '\n';
+          } else if (c == 't') {
+            c = '\t';
+          } else {
+            fprintf(stderr, Loc_Fmt"[WARNING] Unknown escape sequence used: \\%c\n", Loc_Arg(t.loc), c);
+          }
+          i--;
+        }
         op = (Op_Code){ .kind = OP_CODE_PUSH, .data.push.value = c };
         last_add_res = ciao_da_push(ops, op);
         if (!last_add_res) return false;
       }
       if (!push_count) return last_add_res;
-      op = (Op_Code){ .kind = OP_CODE_PUSH, .data.push.value = v.len };
+      op = (Op_Code){ .kind = OP_CODE_PUSH, .data.push.value = len };
       return ciao_da_push(ops, op);
     }
 
