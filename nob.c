@@ -2,6 +2,14 @@
 #include "nob.h"
 
 #define BUILD_FOLDER "./build/"
+#if defined(_WIN32) && defined(_MSC_VER)
+#  define LEXER_OBJ_PATH  BUILD_FOLDER"lexer.obj"
+#  define PARSER_OBJ_PATH BUILD_FOLDER"parser.obj"
+#else
+#  define LEXER_OBJ_PATH  BUILD_FOLDER"lexer.o"
+#  define PARSER_OBJ_PATH BUILD_FOLDER"parser.o"
+#endif
+
 
 typedef struct {
   bool clean_build;
@@ -42,14 +50,6 @@ void print_usage(const char *program_name) {
   printf("    -T         ---        Generate etags TAGS file\n");
 }
 
-#if defined(_WIN32) && defined(_MSC_VER)
-#  define LEXER_OBJ_PATH BUILD_FOLDER"lexer.obj"
-#  define PARSER_OBJ_PATH BUILD_FOLDER"parser.obj"
-#else
-#  define LEXER_OBJ_PATH BUILD_FOLDER"lexer.o"
-#  define PARSER_OBJ_PATH BUILD_FOLDER"parser.o"
-#endif
-
 void cc(Cmd *cmd) {
 #if defined(_WIN32) && defined(_MSC_VER)
   cmd_append(cmd, "cl.exe");
@@ -81,7 +81,8 @@ void cc_flags(Cmd *cmd) {
   // Some of these warnings are from nob.h the other is from particular coding style
   // Disable warnings: C4200+4201(size 0 struct/union), C4819(unrepresentable code),
   //         C4267+C4244(possible loss of data int conversion), C4709(comma expression in index field)
-  cmd_append(cmd, "/wd4200", "/wd4201", "/wd4819", "/wd4267", "/wd4244", "/wd4709");
+  //         C4702(Unreachable code)
+  cmd_append(cmd, "/wd4200", "/wd4201", "/wd4819", "/wd4267", "/wd4244", "/wd4709", "/wd4702");
 #else
   cmd_append(cmd, "-Wall", "-Wextra");
   cmd_append(cmd, "-pedantic");
@@ -102,7 +103,7 @@ void cc_include_path(Cmd *cmd, const char *include_path) {
 
 void cc_output_o(Cmd *cmd, const char *output_path) {
 #if defined(_WIN32) && defined(_MSC_VER)
-  cmd_append(cmd, "/c", "/Fo", output_path);
+  cmd_append(cmd, "/c", "/Fo:", output_path);
 #else
   cmd_append(cmd, "-c", "-o", output_path);
 #endif
