@@ -331,15 +331,17 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       }
       goto defer;
 
-    case OP_CODE_HALT:
-      result = inst.data.halt.exit_code;
+    case OP_CODE_HALT: {
       printf("[HALT] si16 Stack[%zu] = {", vm_stack_count(vm));
-      while (vm->stack.idx != 0) {
-        si16 value = vm_stack_pop_si16(vm);
-        printf(" %d,", value);
+      size_t idx = 0;
+      si16 *buf = (si16*)vm->stack.buf;
+      while (idx*sizeof(*buf) < vm->stack.idx) {
+        si16 value = buf[idx++];
+        printf(" "SI16_Fmt",", value);
       }
       printf(" }\n");
-      goto defer;
+      nob_return_defer(inst.data.halt.exit_code);
+    } break;
 
     case OP_CODE_RET:
       if (vm->call_stack_count == 0) {
