@@ -1,8 +1,15 @@
+
+#if defined(_MSC_VER) && !defined(__clang__)
+#    define NOB_REBUILD_URSELF(binary_path, source_path) "cl.exe", nob_temp_sprintf("/Fe:%s", (binary_path)), source_path, "/utf-8", "/nologo", "/D_CRT_SECURE_NO_WARNINGS"
+#    define _CL_EXE
+#endif
+
+
 #define NOB_IMPLEMENTATION
 #include "nob.h"
 
 #define BUILD_FOLDER "./build/"
-#if defined(_WIN32) && defined(_MSC_VER)
+#ifdef _CL_EXE
 #  define LEXER_OBJ_PATH  BUILD_FOLDER"lexer.obj"
 #  define PARSER_OBJ_PATH BUILD_FOLDER"parser.obj"
 #else
@@ -51,7 +58,7 @@ void print_usage(const char *program_name) {
 }
 
 void cc(Cmd *cmd) {
-#if defined(_WIN32) && defined(_MSC_VER)
+#ifdef _CL_EXE
   cmd_append(cmd, "cl.exe");
 #else
   cmd_append(cmd, "cc");
@@ -59,7 +66,7 @@ void cc(Cmd *cmd) {
 }
 
 void cc_debug_info(Cmd *cmd) {
-#if defined(_WIN32) && defined(_MSC_VER)
+#ifdef _CL_EXE
   cmd_append(cmd, "/Zi");
 #else
   cmd_append(cmd, "-ggdb");
@@ -68,7 +75,7 @@ void cc_debug_info(Cmd *cmd) {
 }
 
 void cc_optimize(Cmd *cmd) {
-#if defined(_WIN32) && defined(_MSC_VER)
+#ifdef _CL_EXE
   cmd_append(cmd, "/O2");
 #else
   cmd_append(cmd, "-O3");
@@ -76,9 +83,9 @@ void cc_optimize(Cmd *cmd) {
 }
 
 void cc_flags(Cmd *cmd) {
-#if defined(_WIN32) && defined(_MSC_VER)
+#ifdef _CL_EXE
   cmd_append(cmd, "/W4", "/nologo", "/D_CRT_SECURE_NO_WARNINGS");
-  cmd_append(cmd, "/utf-8");
+  cmd_append(cmd, "/utf-8", "/diagnostics:caret");
   // Some of these warnings are from nob.h the other is from particular coding style
   // Disable warnings: C4200+4201(size 0 struct/union), C4267+C4244(possible loss of data int conversion)
   //         C4709(comma expression in index field), C4702(Unreachable code)
@@ -92,7 +99,7 @@ void cc_flags(Cmd *cmd) {
 }
 
 void cc_include_path(Cmd *cmd, const char *include_path) {
-#if defined(_WIN32) && defined(_MSC_VER)
+#ifdef _CL_EXE
   cmd_append(cmd, "/I", include_path);
 #else
   cmd_append(cmd, "-I", include_path);
@@ -101,16 +108,24 @@ void cc_include_path(Cmd *cmd, const char *include_path) {
 
 #define cc_inputs(cmd, ...) cmd_append((cmd), __VA_ARGS__)
 
-void cc_output_o(Cmd *cmd, const char *output_path) {
-#if defined(_WIN32) && defined(_MSC_VER)
-  cmd_append(cmd, "/c", "/Fo:", output_path);
+void cc_compile_only(Cmd *cmd) {
+#ifdef _CL_EXE
+  cmd_append(cmd, "/c");
 #else
-  cmd_append(cmd, "-c", "-o", output_path);
+  cmd_append(cmd, "-c");
+#endif
+}
+
+void cc_output_o(Cmd *cmd, const char *output_path) {
+#ifdef _CL_EXE
+  cmd_append(cmd, "/Fo:", output_path);
+#else
+  cmd_append(cmd, "-o", output_path);
 #endif
 }
 
 void cc_output_exe(Cmd *cmd, const char *output_path) {
-#if defined(_WIN32) && defined(_MSC_VER)
+#ifdef _CL_EXE
   cmd_append(cmd, temp_sprintf("/Fe:%s.exe", output_path));
 #else
   cmd_append(cmd, "-o", output_path);
@@ -170,6 +185,7 @@ bool build_lexer_obj(Cmd *cmd, Procs *procs, Flags flags) {
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
     cc(cmd);
     cc_flags(cmd);
+    cc_compile_only(cmd);
     cc_output_o(cmd, output_path);
     cc_inputs(cmd, "./src/lexer.c");
     cc_include_path(cmd, ".");
@@ -198,6 +214,7 @@ bool build_parser_obj(Cmd *cmd, Procs *procs, Flags flags) {
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
     cc(cmd);
     cc_flags(cmd);
+    cc_compile_only(cmd);
     cc_output_o(cmd, output_path);
     cc_inputs(cmd, "./src/parsing.c");
     cc_include_path(cmd, ".");
@@ -230,6 +247,9 @@ bool build_zuxc(Cmd *cmd, Procs *procs, Flags flags) {
     cc(cmd);
     cc_flags(cmd);
     cc_output_exe(cmd, output_path);
+#ifdef _CL_EXE
+    cc_output_o(cmd, BUILD_FOLDER);
+#endif
 
     cc_inputs(cmd, "./src/zuxc.c");
     cc_inputs(cmd, LEXER_OBJ_PATH, PARSER_OBJ_PATH);
@@ -264,6 +284,9 @@ bool build_zuxm(Cmd *cmd, Procs *procs, Flags flags) {
     cc(cmd);
     cc_flags(cmd);
     cc_output_exe(cmd, output_path);
+#ifdef _CL_EXE
+    cc_output_o(cmd, BUILD_FOLDER);
+#endif
 
     cc_inputs(cmd, "./src/zuxm.c");
     cc_include_path(cmd, ".");
