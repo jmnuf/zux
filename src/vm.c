@@ -7,6 +7,12 @@
 #include <errno.h>
 #include <string.h>
 
+#ifdef _MSC_VER
+#include <BaseTsd.h>
+typedef SSIZE_T ssize_t;
+#define close(fd) _close(fd)
+#endif
+
 #include "thirdparty/dieq.h"
 #include "lexer.h"
 #include "vm-types.h"
