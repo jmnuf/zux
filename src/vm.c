@@ -386,9 +386,9 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       si16 c = vm_stack_pop_si16(vm);
       si16 b = vm_stack_pop_si16(vm);
       si16 a = vm_stack_pop_si16(vm);
-      vm_stack_push(vm, &b);
-      vm_stack_push(vm, &a);
       vm_stack_push(vm, &c);
+      vm_stack_push(vm, &a);
+      vm_stack_push(vm, &b);
     } break;
 
     // [ a, b, c ] -> [ b, c, a ]
@@ -623,7 +623,7 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
         oflag = O_WRONLY | O_CREAT;
         break;
       }
-      int fd = open(zstr, oflag);
+      int fd = open(zstr, oflag, 0666);
       ui16 err = 0;
       if (fd < 0) {
         err = (ui16)errno;
