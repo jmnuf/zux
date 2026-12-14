@@ -8,6 +8,10 @@
 #include "thirdparty/fantom-fview.h"
 #include "ciao.h"
 
+Ciao_String_View strref2vista(const Ciao_Strut *st, const StrRef rf) {
+  return ciao_sv_from_parts(&st->items[rf.index], rf.len);
+}
+
 char *parser_store_sv(Parser *p, Ciao_String_View sv) {
   Ciao_Strut *st = &p->strings_buffer;
   ciao_da_foreach(char, it, st) {
@@ -23,7 +27,7 @@ char *parser_store_sv(Parser *p, Ciao_String_View sv) {
 
 Label *parser_get_label_by_name(Parser *p, Ciao_String_View name) {
   ciao_da_foreach(Label, it, &p->labels) {
-    if (ciao_sv_eq_sv(it->name, name)) return it;
+    if (ciao_sv_eq_sv(strref2vista(&p->strings_buffer, it->name), name)) return it;
   }
   return NULL;
 }
@@ -36,9 +40,10 @@ Label *parser_get_label_by_id(Parser *p, uisz id) {
 }
 
 Label *parser_add_label(Parser *p, uisz index, Ciao_String_View name) {
-  Label label = { .op_index = index, .name = name, .found = false };
+  Label label = { .op_index = index, .found = false };
   ciao_da_foreach(Label, it, &p->labels) {
-    if (ciao_sv_eq_sv(it->name, name)) {
+    Ciao_Vista it_name = strref2vista(&p->strings_buffer, it->name);
+    if (ciao_sv_eq_sv(it_name, name)) {
       if (it->found) return NULL;
       it->op_index = index;
       it->found = true;
@@ -48,10 +53,12 @@ Label *parser_add_label(Parser *p, uisz index, Ciao_String_View name) {
   if (p->labels.len == UI16_MAX) return NULL;
   const char *data = parser_store_sv(p, name);
   if (!data) return NULL;
+  uisz str_idx = (uisz)(data - p->strings_buffer.items);
+  label.name.index = str_idx;
+  label.name.len = name.len;
   if (!ciao_da_push(&p->labels, label)) return NULL;
   Label *pLabel = ciao_da_last(&p->labels);
   pLabel->id = p->next_label_id++;
-  pLabel->name.data = data;
   return pLabel;
 }
 
@@ -223,6 +230,8 @@ bool parser_step(Parser *p, bool *done) {
         fprintf(stderr, Loc_Fmt" [ERROR,internal] Failed to retrieve label while attempting to define it\n", Loc_Arg(t.loc));
         return false;
       }
+      // Ciao_Vista lname = strref2vista(&p->strings_buffer, label->name);
+      // printf(Loc_Fmt" [DEBUG] Added label: "Vista_Fmt"(%zu)\n", Loc_Arg(t.loc), Vista_Arg(lname), label->id);
       label->found = true;
     }
   } return true;
@@ -489,26 +498,30 @@ bool parser_backpatch(Parser *p) {
   Patch_Request pr;
   while (ciao_da_pop(&p->patches, &pr)) {
     Label *label = parser_get_label_by_id(p, pr.label_id);
-    if (!label) label = parser_get_label_by_name(p, pr.name);
+    Ciao_Vista pr_name = strref2vista(&p->strings_buffer, pr.name);
+    if (!label) label = parser_get_label_by_name(p, pr_name);
     if (!label || !label->found) {
-      fprintf(stderr, Loc_Fmt" [ERROR] Referencing label that does not exist: "CIAO_SV_Fmt"(%zu)\n", Loc_Arg(pr.loc), CIAO_SV_Arg(pr.name), pr.label_id);
-      // if (label) {
-      //   fprintf(stderr, "    [NOTE] Label is referenced but location is unknown\n");
-      // }
-      // ciao_da_foreach(Label, it, &p->labels) {
-      //   // if (ciao_sv_eq_sv(it->name, pr.name)) {
-      //   if (it->id == pr.label_id) {
-      //     fprintf(stderr, "    [NOTE] Label: "CIAO_SV_Fmt"(%zu) MATCH\n", CIAO_SV_Arg(it->name), it->id);
-      //   } else {
-      //     fprintf(stderr, "    [NOTE] Label: "CIAO_SV_Fmt"(%zu)\n", CIAO_SV_Arg(it->name), it->id);
-      //   }
-      // }
-      return false;
+      fprintf(stderr, Loc_Fmt" [ERROR] Referencing label that does not exist: "CIAO_SV_Fmt"(%zu)\n", Loc_Arg(pr.loc), CIAO_SV_Arg(pr_name), pr.label_id);
+      if (0) {
+        if (label) {
+          fprintf(stderr, "    [NOTE] Label is referenced but location is unknown\n");
+        }
+        ciao_da_foreach(Label, it, &p->labels) {
+          Ciao_Vista it_name = strref2vista(&p->strings_buffer, it->name);
+          // if (ciao_sv_eq_sv(it_name, pr_name)) {
+            if (it->id == pr.label_id) {
+              fprintf(stderr, "    [NOTE] Label: "CIAO_SV_Fmt"(%zu) MATCH\n", CIAO_SV_Arg(it_name), it->id);
+            } else {
+              fprintf(stderr, "    [NOTE] Label: "CIAO_SV_Fmt"(%zu)\n", CIAO_SV_Arg(it_name), it->id);
+            }
+          }
+        }
+        return false;
+      }
+      p->ops.items[pr.op_index].data.jmp.addr = label->op_index;
     }
-    p->ops.items[pr.op_index].data.jmp.addr = label->op_index;
+    return true;
   }
-  return true;
-}
 
 bool parser_parse(Parser *p) {
   bool result = true;

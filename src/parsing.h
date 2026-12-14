@@ -10,17 +10,22 @@
 #include "ciao.h"
 
 typedef struct {
-    uisz id;
-    uisz op_index;
-    Ciao_String_View name;
-    bool found;
+  size_t index;
+  size_t len;
+} StrRef;
+
+typedef struct {
+  uisz id;
+  uisz op_index;
+  StrRef name;
+  bool found;
 } Label;
 
 typedef struct {
-    uisz label_id;
-    uisz op_index;
-    Loc loc;
-    Ciao_String_View name;
+  uisz label_id;
+  uisz op_index;
+  Loc loc;
+  StrRef name;
 } Patch_Request;
 
 typedef struct {
@@ -33,6 +38,7 @@ typedef struct {
   uisz next_label_id;
 } Parser;
 
+Ciao_String_View strref2vista(const Ciao_Strut *st, const StrRef rf);
 char *parser_store_sv(Parser *p, Ciao_String_View sv);
 Label *parser_get_label_by_name(Parser *p, Ciao_String_View name);
 Label *parser_get_label_by_id(Parser *p, uisz id);
