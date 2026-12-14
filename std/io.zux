@@ -27,8 +27,8 @@
   perror drop drop
   mfree fclose
   jmp __file_read_all__error_return
-:__file_read_all__read_bytes drop
-  drop // [ fd, ptr, len ]
+:__file_read_all__read_bytes
+  drop drop // [ fd, ptr, len ]
   brot fclose
   @true
   ret
@@ -59,6 +59,6 @@
   @false
   ret
 :__file_write_all__open_failed
-  perror
+  perror drop
   @false
   ret
