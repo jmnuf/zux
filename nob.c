@@ -237,8 +237,8 @@ int main(int argc, char **argv) {
         return 1;
       }
       run_program = shift(argv, argc);
-      if (strcmp(run_program, "zuxc") != 0 && strcmp(run_program, "zuxm") != 0) {
-        nob_log(ERROR, "Invalid program provided. Programs are zuxc and zuxm");
+      if (strcmp(run_program, "zuxc") != 0 && strcmp(run_program, "zuxm") != 0 && strcmp(run_program, "examples") != 0) {
+        nob_log(ERROR, "Invalid program provided. Programs are zuxc, zuxm, and examples");
         return 1;
       }
       break;
@@ -298,13 +298,39 @@ int main(int argc, char **argv) {
   }
 
   if (should_run) {
-    const char *output_path = generate_output_path(run_program, flags);
-    cmd_append(&cmd, output_path);
-    for (size_t i = 0; i < argc; ++i) {
-      cmd_append(&cmd, argv[i]);
+    if (strcmp(run_program, "examples") == 0) {
+      procs = &_procs;
+      File_Paths examples = {0};
+      if (!read_entire_dir("./examples/", &examples)) return 1;
+      size_t save_point = temp_save();
+      const char *zux_path = generate_output_path("zuxc", flags);
+      da_foreach(const char*, it, &examples) {
+        String_View v = sv_from_cstr(*it);
+        if (sv_eq(v, sv_from_parts(".", 1)) || sv_eq(v, sv_from_parts("..", 2))) continue;
+        const char *file_name = temp_file_name(*it);
+        cmd_append(&cmd, zux_path);
+        cmd_append(&cmd, temp_sprintf("./examples/%s", file_name), temp_sprintf(BUILD_FOLDER"%s.bzx", file_name));
+        if (!cmd_run(&cmd, .async = procs)) return 1;
+      }
+      if (!procs_wait_and_reset(procs)) return 1;
+      temp_rewind(save_point);
+      zux_path = generate_output_path("zuxm", flags);
+      da_foreach(const char*, it, &examples) {
+        String_View v = sv_from_cstr(*it);
+        if (sv_eq(v, sv_from_parts(".", 1)) || sv_eq(v, sv_from_parts("..", 2))) continue;
+        const char *file_name = temp_file_name(*it);
+        cmd_append(&cmd, zux_path);
+        cmd_append(&cmd, temp_sprintf(BUILD_FOLDER"%s.bzx", file_name));
+        if (!cmd_run(&cmd)) return 1;
+      }
+    } else {
+      const char *output_path = generate_output_path(run_program, flags);
+      cmd_append(&cmd, output_path);
+      for (size_t i = 0; i < argc; ++i) {
+        cmd_append(&cmd, argv[i]);
+      }
+      cmd_run(&cmd);
     }
-
-    cmd_run(&cmd);
   }
 
   return 0;
