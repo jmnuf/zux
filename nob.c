@@ -42,16 +42,78 @@ void print_usage(const char *program_name) {
   printf("    -T         ---        Generate etags TAGS file\n");
 }
 
+#if defined(_WIN32) && defined(_MSC_VER)
+#  define LEXER_OBJ_PATH BUILD_FOLDER"lexer.obj"
+#  define PARSER_OBJ_PATH BUILD_FOLDER"parser.obj"
+#else
+#  define LEXER_OBJ_PATH BUILD_FOLDER"lexer.o"
+#  define PARSER_OBJ_PATH BUILD_FOLDER"parser.o"
+#endif
+
+void cc(Cmd *cmd) {
+#if defined(_WIN32) && defined(_MSC_VER)
+  cmd_append(cmd, "cl.exe");
+#else
+  cmd_append(cmd, "cc");
+#endif
+}
+
 void cc_debug_info(Cmd *cmd) {
+#if defined(_WIN32) && defined(_MSC_VER)
+  cmd_append(cmd, "/Zi");
+#else
   cmd_append(cmd, "-ggdb");
   cmd_append(cmd, "-fsanitize=address,undefined");
+#endif
+}
+
+void cc_optimize(Cmd *cmd) {
+#if defined(_WIN32) && defined(_MSC_VER)
+  cmd_append(cmd, "/O2");
+#else
+  cmd_append(cmd, "-O3");
+#endif
 }
 
 void cc_flags(Cmd *cmd) {
+#if defined(_WIN32) && defined(_MSC_VER)
+  cmd_append(cmd, "/W4", "/nologo", "/D_CRT_SECURE_NO_WARNINGS");
+  // Some of these warnings are from nob.h the other is from particular coding style
+  // Disable warnings: C4200+4201(size 0 struct/union), C4819(unrepresentable code),
+  //         C4267+C4244(possible loss of data int conversion), C4709(comma expression in index field)
+  cmd_append(cmd, "/wd4200", "/wd4201", "/wd4819", "/wd4267", "/wd4244", "/wd4709");
+#else
   cmd_append(cmd, "-Wall", "-Wextra");
   cmd_append(cmd, "-pedantic");
   cmd_append(cmd, "-Werror=switch-enum", "-Werror=switch");
   cmd_append(cmd, "-Werror=format");
+#endif
+}
+
+void cc_include_path(Cmd *cmd, const char *include_path) {
+#if defined(_WIN32) && defined(_MSC_VER)
+  cmd_append(cmd, "/I", include_path);
+#else
+  cmd_append(cmd, "-I", include_path);
+#endif
+}
+
+#define cc_inputs(cmd, ...) cmd_append((cmd), __VA_ARGS__)
+
+void cc_output_o(Cmd *cmd, const char *output_path) {
+#if defined(_WIN32) && defined(_MSC_VER)
+  cmd_append(cmd, "/c", "/Fo", output_path);
+#else
+  cmd_append(cmd, "-c", "-o", output_path);
+#endif
+}
+
+void cc_output_exe(Cmd *cmd, const char *output_path) {
+#if defined(_WIN32) && defined(_MSC_VER)
+  cmd_append(cmd, temp_sprintf("/Fe:%s.exe", output_path));
+#else
+  cmd_append(cmd, "-o", output_path);
+#endif
 }
 
 const char *input_paths[] = {
@@ -87,7 +149,7 @@ void etags(Cmd *cmd) {
 }
 
 const char *generate_output_path(const char *base_name, Flags flags) {
-  const char *output_path = output_path = temp_sprintf(BUILD_FOLDER"%s", base_name);
+  const char *output_path = temp_sprintf(BUILD_FOLDER"%s", base_name);
   if (flags.debug) output_path = temp_sprintf("%s-dbg", output_path);
   if (flags.optimize) output_path = temp_sprintf("%s-optimized", output_path);
   if (!flags.debug && !flags.optimize) output_path = temp_sprintf("%s-dev", output_path);
@@ -95,7 +157,7 @@ const char *generate_output_path(const char *base_name, Flags flags) {
 }
 
 bool build_lexer_obj(Cmd *cmd, Procs *procs, Flags flags) {
-  const char *output_path = BUILD_FOLDER"lexer.o";
+  const char *output_path = LEXER_OBJ_PATH;
   const char *input_paths[] = {
     "./src/lexer.c",
     "./src/lexer.h",
@@ -105,13 +167,12 @@ bool build_lexer_obj(Cmd *cmd, Procs *procs, Flags flags) {
   };
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
-    cmd_append(cmd, "cc");
+    cc(cmd);
     cc_flags(cmd);
-    cmd_append(cmd, "-c");
-    cmd_append(cmd, "-o", output_path);
-    cmd_append(cmd, "./src/lexer.c");
-    cmd_append(cmd, "-I.");
-    cmd_append(cmd, "-O3");
+    cc_output_o(cmd, output_path);
+    cc_inputs(cmd, "./src/lexer.c");
+    cc_include_path(cmd, ".");
+    cc_optimize(cmd);
     if (!cmd_run(cmd, .async = procs)) return false;
   }
   nob_log(INFO, "Unit %s is up to date", output_path);
@@ -119,7 +180,7 @@ bool build_lexer_obj(Cmd *cmd, Procs *procs, Flags flags) {
 }
 
 bool build_parser_obj(Cmd *cmd, Procs *procs, Flags flags) {
-  const char *output_path = BUILD_FOLDER"parser.o";
+  const char *output_path = PARSER_OBJ_PATH;
   const char *input_paths[] = {
     "./src/parsing.c",
     "./src/ints.h",
@@ -134,13 +195,12 @@ bool build_parser_obj(Cmd *cmd, Procs *procs, Flags flags) {
   };
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
-    cmd_append(cmd, "cc");
+    cc(cmd);
     cc_flags(cmd);
-    cmd_append(cmd, "-c");
-    cmd_append(cmd, "-o", output_path);
-    cmd_append(cmd, "./src/parsing.c");
-    cmd_append(cmd, "-I.");
-    cmd_append(cmd, "-O3");
+    cc_output_o(cmd, output_path);
+    cc_inputs(cmd, "./src/parsing.c");
+    cc_include_path(cmd, ".");
+    cc_optimize(cmd);
     if (!cmd_run(cmd, .async = procs)) return false;
   }
   nob_log(INFO, "Unit %s is up to date", output_path);
@@ -155,8 +215,8 @@ bool build_zuxc(Cmd *cmd, Procs *procs, Flags flags) {
     "./src/vm-types.h",
     "./src/lexer.h",
     "./src/parsing.h",
-    BUILD_FOLDER"lexer.o",
-    BUILD_FOLDER"parser.o",
+    LEXER_OBJ_PATH,
+    PARSER_OBJ_PATH,
     "./nob.h",
     "./src/ciao.h",
     "./thirdparty/fantom-fview.h",
@@ -166,17 +226,17 @@ bool build_zuxc(Cmd *cmd, Procs *procs, Flags flags) {
   };
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
-    cmd_append(cmd, "cc");
+    cc(cmd);
     cc_flags(cmd);
-    cmd_append(cmd, "-o", output_path);
+    cc_output_exe(cmd, output_path);
 
-    cmd_append(cmd, "./src/zuxc.c");
-    cmd_append(cmd, BUILD_FOLDER"lexer.o", BUILD_FOLDER"parser.o");
+    cc_inputs(cmd, "./src/zuxc.c");
+    cc_inputs(cmd, LEXER_OBJ_PATH, PARSER_OBJ_PATH);
 
-    cmd_append(cmd, "-I.");
+    cc_include_path(cmd, ".");
 
     if (flags.debug) cc_debug_info(cmd);
-    if (flags.optimize) cmd_append(cmd, "-O3");
+    if (flags.optimize) cc_optimize(cmd);
 
     if (!cmd_run(cmd)) return false;
   }
@@ -200,15 +260,15 @@ bool build_zuxm(Cmd *cmd, Procs *procs, Flags flags) {
   };
   size_t input_paths_count = ARRAY_LEN(input_paths);
   if (flags.rebuild || needs_rebuild(output_path, input_paths, input_paths_count)) {
-    cmd_append(cmd, "cc");
+    cc(cmd);
     cc_flags(cmd);
-    cmd_append(cmd, "-o", output_path);
+    cc_output_exe(cmd, output_path);
 
-    cmd_append(cmd, "./src/zuxm.c");
-    cmd_append(cmd, "-I.");
+    cc_inputs(cmd, "./src/zuxm.c");
+    cc_include_path(cmd, ".");
 
     if (flags.debug) cc_debug_info(cmd);
-    if (flags.optimize) cmd_append(cmd, "-O3");
+    if (flags.optimize) cc_optimize(cmd);
 
     if (!cmd_run(cmd, .async = procs)) return false;
   }
