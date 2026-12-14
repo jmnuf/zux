@@ -78,11 +78,11 @@ void cc_optimize(Cmd *cmd) {
 void cc_flags(Cmd *cmd) {
 #if defined(_WIN32) && defined(_MSC_VER)
   cmd_append(cmd, "/W4", "/nologo", "/D_CRT_SECURE_NO_WARNINGS");
+  cmd_append(cmd, "/utf-8");
   // Some of these warnings are from nob.h the other is from particular coding style
-  // Disable warnings: C4200+4201(size 0 struct/union), C4819(unrepresentable code),
-  //         C4267+C4244(possible loss of data int conversion), C4709(comma expression in index field)
-  //         C4702(Unreachable code)
-  cmd_append(cmd, "/wd4200", "/wd4201", "/wd4819", "/wd4267", "/wd4244", "/wd4709", "/wd4702");
+  // Disable warnings: C4200+4201(size 0 struct/union), C4267+C4244(possible loss of data int conversion)
+  //         C4709(comma expression in index field), C4702(Unreachable code)
+  cmd_append(cmd, "/wd4200", "/wd4201", "/wd4267", "/wd4244", "/wd4709", "/wd4702");
 #else
   cmd_append(cmd, "-Wall", "-Wextra");
   cmd_append(cmd, "-pedantic");
