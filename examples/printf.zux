@@ -2,7 +2,7 @@ call _start
 quit
 
 // Imports
-@import `zstring'
+@import `std/zstring'
 
 // Code
 

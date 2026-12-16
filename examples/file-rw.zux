@@ -3,8 +3,8 @@ call _start
 quit
 
 // Imports
-@import `zstring'
-@import `io'
+@import `std/zstring'
+@import `std/io'
 
 // Program
 

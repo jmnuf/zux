@@ -3,7 +3,7 @@ call :_start
 quit
 
 // Imports
-@import `zstring.zux'
+@import `std/zstring.zux'
 
 // Functions
 

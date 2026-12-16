@@ -374,7 +374,7 @@ int main(int argc, char **argv) {
   if (!build_zuxm(&cmd, procs, flags)) return 1;
   if (procs && !procs_wait_and_reset(procs)) return 1;
   if (mkdir_if_not_exists(BUILD_FOLDER".zux-libs")) {
-    if (!copy_directory_recursively("std", BUILD_FOLDER".zux-libs")) {
+    if (!copy_directory_recursively("std", BUILD_FOLDER".zux-libs/std")) {
       nob_log(WARNING, "Failed to copy libs onto standard library path");
     }
   } else {
