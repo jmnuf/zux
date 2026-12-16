@@ -7,7 +7,7 @@
 #define ZUX_MAGIC_BYTES "ZUX!"
 #define ZUX_MAGIC_BYTES_LEN (sizeof(ZUX_MAGIC_BYTES)/sizeof(ZUX_MAGIC_BYTES[0]))
 
-typedef enum: ui8 {
+typedef enum {
   OP_CODE_HALT, OP_CODE_RET, OP_CODE_QUIT,
 
   // Stack
@@ -42,7 +42,7 @@ typedef enum: ui8 {
   OP_CODE_FILE_GET_CHAR, OP_CODE_FILE_SIZE,
 } Op_Code_Kind;
 
-typedef enum: ui8 {
+typedef enum {
   FOPEN_PERM_READ_WRITE = 0,
   FOPEN_PERM_READ,
   FOPEN_PERM_WRITE,

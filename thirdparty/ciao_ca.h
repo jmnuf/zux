@@ -554,6 +554,11 @@ bool ciao_da_void_find(const void *items, size_t len, size_t item_size, bool (*p
 #    include <string.h>
 #    define CIAO_CAH_MEM_REALLOC realloc
 #    define CIAO_CAH_MEM_FREE    free
+#    ifdef _MSC_VER
+#        include <malloc.h>
+#    else
+#        include <alloca.h>
+#    endif// _WIN32
 #endif // CIAO_CAH_STDLIB_MEM
 
 
@@ -690,7 +695,12 @@ bool ciao_da_void_pop_at_ordered(void *items, size_t *len, void *item_out_ref, s
 
 bool ciao_da_void_swap(void *items, size_t len, size_t item_size, size_t i, size_t j) {
   if (i > len || j > len) return false;
-  char temp[item_size];
+  char *temp;
+#ifdef _MSC_VER
+  temp = _alloca(item_size);
+#else
+  temp = alloca(item_size);
+#endif
   char *buf = (char*)items;
   char *item_a = buf + (i * item_size);
   char *item_b = buf + (j * item_size);

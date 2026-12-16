@@ -25,19 +25,15 @@ SOFTWARE.
 #ifndef _DIEQ_H
 #define _DIEQ_H
 
+#include <stdint.h>
+#include <stdbool.h>
+
 #ifndef NULL
 #  define NULL ((void*)0)
 #endif // NULL
 
-#ifndef __bool_true_false_are_defined
-#  define __bool_true_false_are_defined 1
-#  define bool _Bool
-#  define true 1
-#  define false 0
-#endif // __bool_true_false_are_defined
-
-typedef __SIZE_TYPE__ dieq_uisz;
-typedef unsigned char dieq_byte;
+typedef size_t dieq_uisz;
+typedef uint8_t dieq_byte;
 
 void *dieq_mem_set(void *ptr, dieq_byte b, dieq_uisz count);
 void *dieq_mem_cpy(void *restrict dst, void *restrict src, dieq_uisz count);
