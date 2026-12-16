@@ -27,33 +27,33 @@
 // @destructive consumes inputs
 // @arg ptr_a null terminated string
 // @arg ptr_b null terminated string
-// @returns 1 if the strings differ and 0 if they are the same
-:zstr_cmp // [ ptr_a, ptr_b ]
-  dup call zstr_len  // [ ptr_a, ptr_b, len_b ]
-  brot               // [ ptr_b, len_b, ptr_a ]
-  dup call zstr_len  // [ ptr_b, len_b, ptr_a, len_b ]
-  brot               // [ ptr_b, ptr_a, len_b, len_a ]
-  sub                // [ ptr_b, ptr_a, len_diff ]
-  jnz _zstr_cmp_diff // [ ptr, ptr ]
-  :_zstr_cmp_check
-    dup mload        // [ ptr_b, ptr_a, char_a ]
-    brot             // [ ptr_a, char_a, ptr_b ]
-    dup mload        // [ ptr_a, char_a, ptr_b, char_b ]
-    brot             // [ ptr_a, ptr_b, char_b, char_a ]
-    sub              // [ ptr_a, ptr_b, char_diff ]
-    jnz _zstr_cmp_diff // [ ptr_a, ptr_b ]
-    dup mload          // [ ptr_a, ptr_b, char_b ]
-    frot               // [ char_b, ptr_a, ptr_b ]
-    push 1 add swap    // [ char_b, ptr_a, ptr_b ] -> [ char_b, ptr_b, ptr_a ]
-    push 1 add brot    // [ char_b, ptr_b, ptr_a ] -> [ ptr_b, ptr_a, char_b ]
-    jnz _zstr_cmp_check  // [ ptr, ptr ]
+// @returns true if they are the same, false if they differ
+:zstr_eq // [ ptr_a, ptr_b ]
+  dup call zstr_len     // [ ptr_a, ptr_b, len_b ]
+  brot                  // [ ptr_b, len_b, ptr_a ]
+  dup call zstr_len     // [ ptr_b, len_b, ptr_a, len_b ]
+  brot                  // [ ptr_b, ptr_a, len_b, len_a ]
+  sub                   // [ ptr_b, ptr_a, len_diff ]
+  jnz _zstr_eq_diff     // [ ptr, ptr ]
+  :_zstr_eq__check
+    dup mload           // [ ptr_b, ptr_a, char_a ]
+    brot                // [ ptr_a, char_a, ptr_b ]
+    dup mload           // [ ptr_a, char_a, ptr_b, char_b ]
+    brot                // [ ptr_a, ptr_b, char_b, char_a ]
+    sub                 // [ ptr_a, ptr_b, char_diff ]
+    jnz _zstr_eq__diff  // [ ptr_a, ptr_b ]
+    dup mload           // [ ptr_a, ptr_b, char_b ]
+    frot                // [ char_b, ptr_a, ptr_b ]
+    push 1 add swap     // [ char_b, ptr_a, ptr_b ] -> [ char_b, ptr_b, ptr_a ]
+    push 1 add brot     // [ char_b, ptr_b, ptr_a ] -> [ ptr_b, ptr_a, char_b ]
+    jnz _zstr_eq__check // [ ptr, ptr ]
     drop drop // [ ]
-    push 1
+    @true
     ret
 
-  :_zstr_cmp_diff    // [ ptr, ptr ]
+  :_zstr_eq__diff    // [ ptr, ptr ]
     drop drop
-    push 0
+    @false
     ret
 
 // @destructive consumes inputs

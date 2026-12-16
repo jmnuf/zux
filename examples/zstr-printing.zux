@@ -34,8 +34,7 @@ quit
   brot                      // [ ptra, ptrb, ptrbb, ptraa ]
   // @zstrc `equal <- ' call zstr_alloc dup pzstr mfree // Alternate way to print the string too:
   @zstr `equal <- ' call print_stack_zstr
-  call zstr_cmp             // [ ptra, ptrb, 1|0 ]
-  push 1 sub
+  call zstr_eq             // [ ptra, ptrb, 1|0 ]
   call pbool
   call pnewline
   mfree mfree
