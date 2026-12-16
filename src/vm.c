@@ -17,7 +17,7 @@ typedef SSIZE_T ssize_t;
 #include "lexer.h"
 #include "vm-types.h"
 
-void vm_setup(VMachine *vm) {
+void vm_setup(VMachine *vm, si16 argc, char **argv) {
   ui8 *stack_start = &vm->buffer[MACHINE_FRAM_MEMORY_CAPACITY];
   *vm = (VMachine) {
     .memory = {
@@ -27,12 +27,26 @@ void vm_setup(VMachine *vm) {
     },
   };
   dieq_arena_init_from_buffer(&vm->stack, stack_start, MACHINE_STACK_MEMORY_CAPACITY);
+
+  // TODO: IDK if we really should be allocating into the VM's memory capacity
+  //     but I really don't got a better idea for the sake of making the pointers
+  //     make sense when used in the program. There might be cooler way, IDK.
+  // fprintf(stderr, "[DEBUG] Allocating %zu bytes upfront for argv\n", (size_t)argc*sizeof(ui16));
+  char **vm_argv = dieq_mem_alloc(&vm->memory, argc*sizeof(ui16));
+  for (si16 i = 0; i < argc; ++i) {
+    size_t len = strlen(argv[i]);
+    if (len > UI16_MAX) len = UI16_MAX-2;
+    void *ptr = dieq_mem_alloc(&vm->memory, len+1);
+    vm_argv[i] = dieq_mem_cpy(ptr, argv[i], len+1);
+  }
+  vm->argc = argc;
+  vm->argv = vm_argv;
 }
 
-VMachine *vm_new() {
+VMachine *vm_new(si16 argc, char **argv) {
   VMachine *vm = (VMachine*)malloc(sizeof(*vm));
   if (!vm) return NULL;
-  vm_setup(vm);
+  vm_setup(vm, argc, argv);
   return vm;
 }
 
@@ -316,6 +330,10 @@ const char *vm_opcode_name(Op_Code_Kind kind) {
     return "OP_CODE_FILE_GET_CHAR";
   case OP_CODE_FILE_SIZE:
     return "OP_CODE_FILE_SIZE";
+  case OP_CODE_LOAD_ARG:
+    return "OP_CODE_LOAD_ARG";
+  case OP_CODE_LOAD_ARG_COUNT:
+    return "OP_CODE_LOAD_ARG_COUNT";
   }
 
   return "INVALID_OP_CODE";
@@ -607,6 +625,26 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
       ui8 *buf      = vm_stack_pop_ptr(vm);
       Ciao_Vista v  = ciao_sv_from_parts((const char*)buf, buf_size);
       printf(SV_Fmt, Vista_Arg(v));
+    } break;
+
+    case OP_CODE_LOAD_ARG_COUNT: {
+      if (!vm_stack_push(vm, &vm->argc)) nob_return_defer(132);
+    } break;
+
+    case OP_CODE_LOAD_ARG: {
+      if (vm_stack_is_empty(vm)) {
+        fprintf(stderr, "Load program argument instruction expected an index but the stack is empty.\n");
+        nob_return_defer(3);
+      }
+      ui16 index = vm_stack_pop_ui16(vm);
+      if (index >= (ui16)vm->argc) {
+        fprintf(stderr, "Index provided for argv is too large. Attempting to read arg "UI16_Fmt" but there's only "UI16_Fmt" args\n", index, vm->argc);
+        nob_return_defer(132);
+      }
+      ui8 *arg   = (ui8*)vm->argv[index];
+      ui8 *mem   = (ui8*)vm->memory.start;
+      ui16 addr  = (ui16)(arg - mem);
+      if (!vm_stack_push(vm, &addr)) nob_return_defer(132);
     } break;
 
     // [ file_path_zstr ] -> [ fd, errno ]

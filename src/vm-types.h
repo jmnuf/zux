@@ -35,11 +35,15 @@ typedef enum {
   OP_CODE_PZSTR, OP_CODE_PPTR, OP_CODE_PRINT_ERROR_MESSAGE,
   OP_CODE_PBUF,
 
+  // Program Arguments
+  OP_CODE_LOAD_ARG_COUNT, OP_CODE_LOAD_ARG,
+
   // Files
   OP_CODE_FILE_OPEN, OP_CODE_FILE_CLOSE,
   OP_CODE_FILE_WRITE, OP_CODE_FILE_PUT_CHAR,
   OP_CODE_FILE_PUT_ZSTR, OP_CODE_FILE_READ,
   OP_CODE_FILE_GET_CHAR, OP_CODE_FILE_SIZE,
+
 } Op_Code_Kind;
 
 typedef enum {
@@ -71,6 +75,9 @@ typedef struct {
 #define MACHINE_CALL_STACK_CAPACITY 256
 
 typedef struct {
+  int argc;
+  char **argv;
+
   Dieq_Arena stack;
   Dieq_Memory memory;
   ui16 call_stack_count;

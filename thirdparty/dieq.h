@@ -136,7 +136,7 @@ typedef struct {
   void *next;
   void *prev;
   dieq_uisz size;
-  dieq_byte data[]; // User data pointer
+  // dieq_byte data[]; // User data pointer
 } Dieq__Block_Header;
 
 static void *dieq__global_start = NULL;
@@ -197,7 +197,7 @@ Dieq__Block_Header *dieq__mem_find_space(Dieq_Memory *mem, dieq_uisz desired_cap
   dieq_uisz required_capacity = dieq__align_forward(desired_capacity);
 
   if (mem->head == NULL) {
-    dieq_uisz total_capacity = (dieq_uisz)mem->end - (dieq_uisz)mem->start;
+    dieq_uisz total_capacity = (dieq_uisz)((dieq_byte*)mem->end - (dieq_byte*)mem->start);
     if (required_capacity > total_capacity) return NULL;
 
     Dieq__Block_Header *space_header = (Dieq__Block_Header*)mem->start;
@@ -207,7 +207,7 @@ Dieq__Block_Header *dieq__mem_find_space(Dieq_Memory *mem, dieq_uisz desired_cap
     return space_header;
   }
 
-  if (mem->head > mem->start) {
+  if ((dieq_byte*)mem->head > (dieq_byte*)mem->start) {
     if ((dieq_byte*)mem->start + required_capacity <= (dieq_byte*)mem->head) {
       Dieq__Block_Header *old_head = mem->head;
       Dieq__Block_Header *space_header = (Dieq__Block_Header*)mem->start;
@@ -346,7 +346,7 @@ void *dieq_alloc(dieq_uisz size) {
   if (dieq__global_head == NULL) dieq__global_head = header;
   dieq_uisz total_size = header->size;
 
-  void *user_ptr = header->data;
+  void *user_ptr = header + sizeof(*header);
   dieq_mem_set(user_ptr, 0, total_size - sizeof(*header));
 
   return user_ptr;
@@ -394,7 +394,7 @@ void *dieq_mem_alloc(Dieq_Memory *mem, dieq_uisz size) {
   if (mem->head == NULL) mem->head = header;
   dieq_uisz total_size = header->size;
 
-  void *user_ptr = header->data;
+  void *user_ptr = header + sizeof(*header);
   dieq_mem_set(user_ptr, 0, total_size - sizeof(*header));
 
   return user_ptr;

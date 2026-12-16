@@ -83,7 +83,8 @@ bool read_bytecode_file(const char *file_path, Ops *ops) {
     case OP_CODE_FILE_WRITE: case OP_CODE_FILE_PUT_CHAR:
     case OP_CODE_FILE_PUT_ZSTR: case OP_CODE_FILE_READ:
     case OP_CODE_FILE_GET_CHAR: case OP_CODE_FILE_SIZE:
-    case OP_CODE_PBUF:
+    case OP_CODE_PBUF: case OP_CODE_LOAD_ARG:
+    case OP_CODE_LOAD_ARG_COUNT:
       valid = true;
       break;
     }
@@ -108,12 +109,17 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  const char *input_path = (argc--, *argv++);
+  const char *input_path = *argv;
 
   VMachine vm;
   Ops ops = {0};
   if (!read_bytecode_file(input_path, &ops)) return 1;
-  vm_setup(&vm);
+
+  if (argc > 10) {
+    fprintf(stderr, "[WARNING] Truncating argc/argv because over 10 arguments is crazy bro, chill honestly.\n");
+    argc = 10;
+  }
+  vm_setup(&vm, (si16)argc, argv);
 
   int result = vm_exec(&vm, ops.items, ops.len);
 

@@ -110,7 +110,8 @@ bool write_bytecode_file(const char *output_path, const Ops *ops) {
     case OP_CODE_FILE_WRITE: case OP_CODE_FILE_PUT_CHAR:
     case OP_CODE_FILE_PUT_ZSTR: case OP_CODE_FILE_READ:
     case OP_CODE_FILE_GET_CHAR: case OP_CODE_FILE_SIZE:
-    case OP_CODE_PBUF:
+    case OP_CODE_PBUF: case OP_CODE_LOAD_ARG:
+    case OP_CODE_LOAD_ARG_COUNT:
       break;
     }
   }

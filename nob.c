@@ -405,6 +405,8 @@ int main(int argc, char **argv) {
         const char *file_name = temp_file_name(*it);
         cmd_append(&cmd, zux_path);
         cmd_append(&cmd, temp_sprintf(BUILD_FOLDER"%s.bzx", file_name));
+        // Dummy args for the example that uses them, everything else should ignore it
+        cmd_append(&cmd, "foo", "bar", "baz");
         if (!cmd_run(&cmd)) return 1;
       }
     } else {

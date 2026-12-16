@@ -474,6 +474,16 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
+    if (ciao_sv_eq(t.ident, svz("load_arg"))) {
+      Op_Code op = { .kind = OP_CODE_LOAD_ARG };
+      return ciao_da_push(ops, op);
+    }
+
+    if (ciao_sv_eq(t.ident, svz("load_argc"))) {
+      Op_Code op = { .kind = OP_CODE_LOAD_ARG_COUNT };
+      return ciao_da_push(ops, op);
+    }
+
     fprintf(stderr, Loc_Fmt" [ERROR] Unknown word used: '"CIAO_SV_Fmt"'\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
     return false;
 
