@@ -1,0 +1,78 @@
+// Prelude
+call main
+quit
+
+// Imports
+@import `std/zstring'
+@import `std/io'
+
+// Program
+
+:print_usage
+  @zstr `Usage: pfile <file-path>\n' call print_stack_zstr
+  ret
+
+:fname
+  push 1 load_arg
+  ret
+
+:main
+  load_argc
+  push 1 sub
+  jz _not_enough_args
+
+  // call easy_way_out
+  call the_true_programmer_way
+  ret
+
+:easy_way_out
+  call fname
+  call file_read_all // [ path ] -> [ content, len, boolean ]
+  jz _read_error
+  pbuf // Who gives a dam about freeing memory that the OS will reclaim, my guy
+  ret
+
+:the_true_programmer_way
+  call fname
+  fopen READ // [ file_path_zstr ] -> [ fd, errno ]
+  dup jnz _fopen_failed drop
+  push 256 malloc
+  dup jz _malloc_failed
+:_loop
+  push 256 fread // [ fd, buf, buf_len ] -> [ fd, buf, buf_len, n, errno ]
+  dup jnz _fread_failed drop
+  swap drop
+  dup brot dup brot // [ buf, n ] -> [ buf, n, n ] -> [ n, n, buf ] -> [ n, n, buf, buf ] -> [ n, buf, buf, n ]
+  pbuf swap // [ n, buf ] -> [ buf, n ]
+  jnz _loop // [ fd, buf ]
+  mfree fclose
+  ret
+
+:_fopen_failed
+  perror drop
+  push 1
+  ret
+
+:_malloc_failed
+  drop push 1
+  ret
+
+:_fread_failed
+  perror
+  drop drop
+  mfree fclose
+  push 1
+  ret
+
+:_not_enough_args
+  @zstr `[ERROR] No file path provided\n'
+  call print_stack_zstr
+  call print_usage
+  push 1
+  ret
+
+:_read_error // [ garbage, errno ]
+  drop drop
+  @zstr`Failed to read file: ' call print_stack_zstr
+  call fname pzstr
+  ret
