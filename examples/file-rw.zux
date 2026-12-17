@@ -10,21 +10,31 @@ quit
 
 :_start
   @zstrc `./foo.txt'
-  call zstr_alloc dup
+  call zstr_alloc
   @zstrc `Foo, Bar, Baz\n'
-  call zstr_alloc dup    // [ path, path, content, content ]
-  brot                   // [ path, content, content, path ]
-  swap dup call zstr_len // [ path, content, path, content, content_len ]
-  brot                   // [ path, content, content, content_len, path ]
-  call file_write_all    // [ path, content, boolean ]
+  call zstr_alloc
+  dup2 // [ path, content, path, content ]
+  dup call zstr_len // [ path, content, path, content, len ]
+  brot // [ path, content, content, len, path ]
+  call file_write_all // [ path, content, boolean ]
   swap mfree
   jz failed_foo_write
-  @zstr `Wrote to ' call print_stack_zstr
-  dup pzstr push '\n pchar
-  dup call file_read_all // [ path, content, len, boolean ]
-  jz failed_foo_read
-  swap dup brot pbuf     // [ path, content ]
-  mfree mfree
+  @zstrc `Wrote to %s!\n' call zstr_alloc
+  dup2 // [ path, fmt, path, fmt ]
+  call printf
+  mfree
+
+  @zstrc`------ %s ------\n' call zstr_alloc
+  dup2 call printf // [ path, fmt ] -> [ path, fmt, path, fmt ] -> [ path, fmt ]
+  mfree
+
+  dup call file_read_all
+  jz failed_foo_read // [ path, content, len ]
+  dup2 pbuf
+  drop mfree
+  mfree
+
+  @zstr`-----------------------\n' call print_stack_zstr
   ret
 
 :failed_foo_write // [ path ]

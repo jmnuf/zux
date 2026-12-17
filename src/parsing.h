@@ -46,6 +46,7 @@ typedef struct {
   X(mlt)            \
   X(div)            \
   X(dup)            \
+  X(dup2)           \
   X(swap)           \
   X(frot)           \
   X(brot)           \

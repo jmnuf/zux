@@ -349,6 +349,7 @@ bool _parser__handle_cmd_sub(Parser *p, Token t)   { (void)t; return _parser__qu
 bool _parser__handle_cmd_mlt(Parser *p, Token t)   { (void)t; return _parser__quick_add_op(p, OP_CODE_MULT);         }
 bool _parser__handle_cmd_div(Parser *p, Token t)   { (void)t; return _parser__quick_add_op(p, OP_CODE_DIV);          }
 bool _parser__handle_cmd_dup(Parser *p, Token t)   { (void)t; return _parser__quick_add_op(p, OP_CODE_DUP);          }
+bool _parser__handle_cmd_dup2(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_DUP2);         }
 bool _parser__handle_cmd_swap(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_SWAP);         }
 bool _parser__handle_cmd_frot(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_FORWARD_ROT);  }
 bool _parser__handle_cmd_brot(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_BACKWARD_ROT); }

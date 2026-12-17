@@ -41,9 +41,9 @@ quit
 :_loop
   push 256 fread // [ fd, buf, buf_len ] -> [ fd, buf, buf_len, n, errno ]
   dup jnz _fread_failed drop
-  swap drop
-  dup brot dup brot // [ buf, n ] -> [ buf, n, n ] -> [ n, n, buf ] -> [ n, n, buf, buf ] -> [ n, buf, buf, n ]
-  pbuf swap // [ n, buf ] -> [ buf, n ]
+  swap drop  // [ buf, n ]
+  dup2  // [ buf, n ] -> [ buf, n, buf, n ]
+  pbuf
   jnz _loop // [ fd, buf ]
   mfree fclose
   ret

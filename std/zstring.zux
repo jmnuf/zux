@@ -1,6 +1,7 @@
 // Helper functions for doing operations with zstrings (null terminated strings)
 
 // @destructive consumes inputs
+// @stack [ zstr ] -> [ len ]
 // @arg src null terminated string
 // @returns src_length length in bytes of the passed null terminated string
 :zstr_len              // expects stack: [ ptr_src ]
@@ -14,6 +15,7 @@
   ret
 
 // @destructive consumes inputs
+// @stack [ zstr ] -> [ copy_zstr ]
 // @arg src null terminated string to copy
 // @returns cpy src copy that's been allocated with malloc
 :zstr_dup           // [ ptr ]
@@ -29,23 +31,22 @@
 // @arg ptr_b null terminated string
 // @returns true if they are the same, false if they differ
 :zstr_eq // [ ptr_a, ptr_b ]
-  dup call zstr_len     // [ ptr_a, ptr_b, len_b ]
-  brot                  // [ ptr_b, len_b, ptr_a ]
-  dup call zstr_len     // [ ptr_b, len_b, ptr_a, len_b ]
-  brot                  // [ ptr_b, ptr_a, len_b, len_a ]
+  dup2
+  call zstr_len         // [ ptr_a, ptr_b, ptr_a, len_b ]
+  swap                  // [ ptr_a, ptr_b, len_b, ptr_a ]
+  call zstr_len         // [ ptr_a, ptr_b, len_b, len_a ]
   sub                   // [ ptr_b, ptr_a, len_diff ]
   jnz _zstr_eq_diff     // [ ptr, ptr ]
   :_zstr_eq__check
-    dup mload           // [ ptr_b, ptr_a, char_a ]
-    brot                // [ ptr_a, char_a, ptr_b ]
-    dup mload           // [ ptr_a, char_a, ptr_b, char_b ]
-    brot                // [ ptr_a, ptr_b, char_b, char_a ]
+    dup2 mload
+    swap mload          // [ ptr_a, ptr_b, char_a, char_b ]
     sub                 // [ ptr_a, ptr_b, char_diff ]
     jnz _zstr_eq__diff  // [ ptr_a, ptr_b ]
     dup mload           // [ ptr_a, ptr_b, char_b ]
     frot                // [ char_b, ptr_a, ptr_b ]
     push 1 add swap     // [ char_b, ptr_a, ptr_b ] -> [ char_b, ptr_b, ptr_a ]
-    push 1 add brot     // [ char_b, ptr_b, ptr_a ] -> [ ptr_b, ptr_a, char_b ]
+    push 1 add swap     // [ char_b, ptr_b, ptr_a ] -> [ char_b, ptr_a, ptr_b ]
+    brot                // [ ptr_a, ptr_b, char_b ]
     jnz _zstr_eq__check // [ ptr, ptr ]
     drop drop // [ ]
     @true
@@ -57,6 +58,7 @@
     ret
 
 // @destructive consumes inputs
+// @stack [ 0, ..chars, count ] -> [ zstr ]
 // @arg 0 null byte
 // @arg ...data backwards sequence of a string
 // @arg count length of the string without counting the null byte
@@ -69,7 +71,7 @@
   brot                  // [ ..., ptr, it_ptr, char ]
   swap dup              // [ ..., ptr, char, it_ptr, it_ptr ]
   brot                  // [ ..., ptr, it_ptr, it_ptr, char ]
-  dup frot              // [ ..., ptr, it_ptr, it_ptr, char, char ] -> [ ..., ptr, it_ptr, char, it_ptr, char ]
+  dup2                  // [ ..., ptr, it_ptr, char, it_ptr, char ]
   msave                 // [ ..., ptr, it_ptr, char ]
   swap push 1 add       // [ ..., ptr, char, it_ptr ] -> [ ..., ptr, char, it_ptr, 1 ] -> [ ..., ptr, char, it_ptr ]
   swap                  // [ ..., ptr, it_ptr, char ]

@@ -258,6 +258,8 @@ const char *vm_opcode_name(Op_Code_Kind kind) {
     return "OP_CODE_PUSH";
   case OP_CODE_DUP:
     return "OP_CODE_DUP";
+  case OP_CODE_DUP2:
+    return "OP_CODE_DUP2";
   case OP_CODE_SWAP:
     return "OP_CODE_SWAP";
   case OP_CODE_FORWARD_ROT:
@@ -389,9 +391,19 @@ si16 vm_exec(VMachine *vm, const Op_Code *ops, uisz ops_count) {
         ui16 value;
         memcpy(&value, ref, sizeof(value));
         fprintf(stderr, "Failed to push duplicate to stack: %u\n", value);
-        result = 139;
-        goto defer;
+        nob_return_defer(139);
       }
+    } break;
+
+    case OP_CODE_DUP2: {
+      if (vm_stack_count(vm) < 2) {
+        fprintf(stderr, "dup2 instruction expected 2 items on the stack but the stack has %zu items\n", vm_stack_count(vm));
+        nob_return_defer(3);
+      }
+      uisz idx = vm->stack.idx - sizeof(ui16)*2;
+      ui16 *items = (ui16*)&vm->stack.buf[idx];
+      if (!vm_stack_push(vm, &items[0])) nob_return_defer(132);
+      if (!vm_stack_push(vm, &items[1])) nob_return_defer(132);
     } break;
 
     case OP_CODE_SWAP: {
