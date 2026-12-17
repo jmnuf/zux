@@ -1,0 +1,18 @@
+// Prelude
+call main
+quit
+
+// Imports
+@import `std/zstring'
+
+:main
+  @zstrc`Hello from stderr! Isn\'t that cool?\n' call zstr_alloc
+  dup call zstr_len
+  dup2
+  // fd of stderr is usually 2, while stdin is 1
+  push 2 // [ content, len, content, len, fd ]
+  frot   // [ content, len, fd, content, len ]
+  fwrite // [ fd, buf, buf_len ] -> [ fd, err ]
+  perror drop2
+  mfree
+  ret
