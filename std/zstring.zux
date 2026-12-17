@@ -36,7 +36,7 @@
   swap                  // [ ptr_a, ptr_b, len_b, ptr_a ]
   call zstr_len         // [ ptr_a, ptr_b, len_b, len_a ]
   sub                   // [ ptr_b, ptr_a, len_diff ]
-  jnz _zstr_eq_diff     // [ ptr, ptr ]
+  jnz _zstr_eq__diff     // [ ptr, ptr ]
   :_zstr_eq__check
     dup2 mload
     swap mload          // [ ptr_a, ptr_b, char_a, char_b ]
