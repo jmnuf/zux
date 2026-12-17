@@ -3,6 +3,7 @@ quit
 
 // Imports
 @import `std/zstring'
+@import `std/io'
 
 // Code
 
@@ -13,61 +14,3 @@ quit
   call printf
   ret
 
-
-// @stack [ ...vargs, fmt ] -> [ ]
-:printf
-  dup mload_ui8 dup
-  jz __printf__end
-  dup push '% sub // [ ..vargs, fmt, char, diff ]
-  jnz __printf__pchar
-  drop push 1 add  // [ ..vargs, fmt ]
-  dup mload_ui8 dup
-  push 's sub
-  jz __printf__pzstr
-  dup push 'S sub
-  jz __printf__pbuf
-  dup push 'd sub
-  jz __printf__psi16
-  dup push 'u sub
-  jz __printf__pui16
-  dup push '% sub
-  jz __printf__pchar
-  push '\n pchar
-  // Printing error message, once file data is setup this will be nicer. Though not sure if I should
-  // still keep it like this for the backwards compat with ZUX! files to be able to use this func?
-  // Maybe we should have a separate macro that auto-adds all of these instructions
-  @zstr `Unknown format specifier provided: '
-  pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar
-  pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar
-  pchar pchar pchar drop // Drop null terminator
-  // Print actual provided specifier
-  pchar
-  push '\n pchar
-  halt 12 // Unknown format specifier, not sure if what's better crashing or just ignoring it?
-:__printf__pui16
-  drop swap
-  pui16
-  push 1 add
-  jmp printf
-:__printf__psi16
-  drop swap
-  psi16
-  push 1 add
-  jmp printf
-:__printf__pzstr
-  drop swap
-  pzstr
-  push 1 add
-  jmp printf
-:__printf__pbuf // [ buf, buf_len, fmt, char ]
-  drop frot  // -> [ fmt, buf, buf_len ]
-  pbuf
-  push 1 add
-  jmp printf
-:__printf__pchar // [ ..vargs, fmt, char ]
-  pchar
-  push 1 add
-  jmp printf
-:__printf__end // [ ptr, char ]
-  drop drop
-  ret
