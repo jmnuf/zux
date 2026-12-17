@@ -69,8 +69,6 @@
   dup                   // [ 0, ...data, ptr, it_ptr ]
   :_zstr_alloc_loop
   brot                  // [ ..., ptr, it_ptr, char ]
-  swap dup              // [ ..., ptr, char, it_ptr, it_ptr ]
-  brot                  // [ ..., ptr, it_ptr, it_ptr, char ]
   dup2                  // [ ..., ptr, it_ptr, char, it_ptr, char ]
   msave                 // [ ..., ptr, it_ptr, char ]
   swap push 1 add       // [ ..., ptr, char, it_ptr ] -> [ ..., ptr, char, it_ptr, 1 ] -> [ ..., ptr, char, it_ptr ]

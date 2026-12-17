@@ -11,8 +11,6 @@ quit
   @zstrc `Electic Boogaloo' call zstr_alloc
   push 2
   @zstrc `Hello, Seamen! %d %s\n' call zstr_alloc
-  dup2
   call printf
-  mfree mfree
   ret
 
