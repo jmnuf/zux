@@ -8,6 +8,25 @@
 #include "thirdparty/fantom-fview.h"
 #include "ciao.h"
 
+typedef bool (*Command_Parse_Fn)(Parser *p, Token t);
+
+typedef struct {
+  const char *ident;
+  Command_Parse_Fn handler;
+} Command;
+
+// Gives me linker errors that tell me what I'm missing to implement I guess
+#define _COMMAND_HANDLER_FORWARD_DECLARE(x) bool _parser__handle_cmd_ ## x(Parser *p, Token t);
+COMMANDS(_COMMAND_HANDLER_FORWARD_DECLARE)
+#undef _COMMAND_HANDLER_FORWARD_DECLARE
+
+#define _COMMAND_FROM_NAME(x) { #x, _parser__handle_cmd_ ## x },
+Command commands[] = {
+  COMMANDS(_COMMAND_FROM_NAME)
+};
+#undef _COMMAND_FROM_NAME
+size_t commands_count = sizeof(commands)/sizeof(commands[0]);
+
 Ciao_String_View strref2vista(const Ciao_Strut *st, const StrRef rf) {
   return ciao_sv_from_parts(&st->items[rf.index], rf.len);
 }
@@ -237,252 +256,13 @@ bool parser_step(Parser *p, bool *done) {
   } return true;
 
   case TOK_IDENT:
-    if (ciao_sv_eq(t.ident, svz("push"))) {
-      Op_Code op = { .kind = OP_CODE_PUSH };
-      if (!lexer_expect_next_one(l, TOK_INTEGER, &t)) return false;
-      op.data.push.value = t.integer;
-      return ciao_da_push(ops, op);
+
+    for (size_t i = 0; i <  commands_count; ++i) {
+      if (!ciao_sv_eq(t.ident, svz(commands[i].ident))) continue;
+      return commands[i].handler(p, t);
     }
 
-    if (ciao_sv_eq(t.ident, svz("drop"))) {
-      Op_Code op = { .kind = OP_CODE_DROP };
-      return ciao_da_push(ops, op);
-    }
 
-    if (ciao_sv_eq(t.ident, svz("add"))) {
-      Op_Code op = { .kind = OP_CODE_ADD };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("sub"))) {
-      Op_Code op = { .kind = OP_CODE_SUB };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("mlt"))) {
-      Op_Code op = { .kind = OP_CODE_MULT };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("div"))) {
-      Op_Code op = { .kind = OP_CODE_DIV };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("dup"))) {
-      Op_Code op = { .kind = OP_CODE_DUP };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("swap"))) {
-      Op_Code op = { .kind = OP_CODE_SWAP };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("frot"))) {
-      Op_Code op = { .kind = OP_CODE_FORWARD_ROT };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("brot"))) {
-      Op_Code op = { .kind = OP_CODE_BACKWARD_ROT };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("ret"))) {
-      Op_Code op = { .kind = OP_CODE_RET };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("quit"))) {
-      Op_Code op = { .kind = OP_CODE_QUIT };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("pchar"))) {
-      Op_Code op = { .kind = OP_CODE_PCHAR };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("pzstr"))) {
-      Op_Code op = { .kind = OP_CODE_PZSTR };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("pui16"))) {
-      Op_Code op = { .kind = OP_CODE_PU16 };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("psi16"))) {
-      Op_Code op = { .kind = OP_CODE_PS16 };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("pptr"))) {
-      Op_Code op = { .kind = OP_CODE_PPTR };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("pbuf"))) {
-      Op_Code op = { .kind = OP_CODE_PBUF };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("halt")) || ciao_sv_eq(t.ident, svz("exit"))) {
-      Op_Code op = { .kind = OP_CODE_HALT };
-      if (!lexer_expect_next_one(l, TOK_INTEGER, &t)) return false;
-      op.data.halt.exit_code = t.integer;
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("malloc"))) {
-      Op_Code op = { .kind = OP_CODE_MEM_ALLOC };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("msave"))) {
-      Op_Code op = { .kind = OP_CODE_MEM_SAVE };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("msave_ui8"))) {
-      Op_Code op = { .kind = OP_CODE_MEM_SAVE_UI8 };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("msave_si8"))) {
-      Op_Code op = { .kind = OP_CODE_MEM_SAVE_SI8 };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("mcopy"))) {
-      Op_Code op = { .kind = OP_CODE_MEM_COPY };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("mload"))) {
-      Op_Code op = { .kind = OP_CODE_MEM_LOAD };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("mload_ui8"))) {
-      Op_Code op = { .kind = OP_CODE_MEM_LOAD_UI8 };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("mload_si8"))) {
-      Op_Code op = { .kind = OP_CODE_MEM_LOAD_SI8 };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("mfree"))) {
-      Op_Code op = { .kind = OP_CODE_MEM_FREE };
-      return ciao_da_push(ops, op);
-    }
-
-    
-    if (ciao_sv_eq(t.ident, svz("fopen"))) {
-      if (!lexer_expect_next_one(l, TOK_IDENT, &t)) {
-        fprintf(stderr, Loc_Fmt" [NOTE] Valid fopen instructions are: READ_WRITE | READ | WRITE\n", Loc_Arg(t.loc));
-        return false;
-      }
-      ui8 perm = 0;
-      if (ciao_sv_eq(t.ident, svz("READ_WRITE"))) {
-        perm = FOPEN_PERM_READ_WRITE;
-      } else if (ciao_sv_eq(t.ident, svz("READ"))) {
-        perm = FOPEN_PERM_READ;
-      } else if (ciao_sv_eq(t.ident, svz("WRITE"))) {
-        perm = FOPEN_PERM_WRITE;
-      } else {
-        fprintf(stderr, Loc_Fmt" [ERROR] Invalid fopen instructions provided: "CIAO_SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
-        fprintf(stderr, Loc_Fmt" [NOTE] Valid fopen instructions are: READ_WRITE | READ | WRITE\n", Loc_Arg(t.loc));
-        return false;
-      }
-      Op_Code op = { .kind = OP_CODE_FILE_OPEN, .data.file_open.perm = perm };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("fclose"))) {
-      Op_Code op = { .kind = OP_CODE_FILE_CLOSE };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("fwrite"))) {
-      Op_Code op = { .kind = OP_CODE_FILE_WRITE };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("fputc"))) {
-      Op_Code op = { .kind = OP_CODE_FILE_PUT_CHAR };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("fputz"))) {
-      Op_Code op = { .kind = OP_CODE_FILE_PUT_ZSTR };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("fread"))) {
-      Op_Code op = { .kind = OP_CODE_FILE_READ };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("fgetc"))) {
-      Op_Code op = { .kind = OP_CODE_FILE_GET_CHAR };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("fsize"))) {
-      Op_Code op = { .kind = OP_CODE_FILE_SIZE };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("perror"))) {
-      Op_Code op = { .kind = OP_CODE_PRINT_ERROR_MESSAGE };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("call"))
-      || ciao_sv_eq(t.ident, svz("jmp"))
-      || ciao_sv_eq(t.ident, svz("jnz"))
-      || ciao_sv_eq(t.ident, svz("jz"))) {
-
-      Op_Code op = {0};
-      if (ciao_sv_eq(t.ident, svz("call")))     op.kind = OP_CODE_CALL;
-      else if (ciao_sv_eq(t.ident, svz("jnz"))) op.kind = OP_CODE_JNZ;
-      else if (ciao_sv_eq(t.ident, svz("jz")))  op.kind = OP_CODE_JZ;
-      else                                      op.kind = OP_CODE_JMP;
-
-      if (!lexer_expect_next_some(l, (Token_Kind[]){TOK_IDENT, TOK_LABEL}, 2, &t)) return false;
-      Label *label = parser_get_label_by_name(p, t.ident);
-      if (!label) {
-        label = parser_add_label(p, 0, t.ident);
-        if (!label) return false;
-      }
-      if (label->found) {
-        op.data.jmp.addr = label->op_index;
-      } else {
-        Patch_Request patch = {
-          .label_id = label->id,
-          .op_index = ops->len,
-          .name = label->name,
-          .loc = t.loc,
-        };
-        if (!ciao_da_push(&p->patches, patch)) return false;
-      }
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("load_arg"))) {
-      Op_Code op = { .kind = OP_CODE_LOAD_ARG };
-      return ciao_da_push(ops, op);
-    }
-
-    if (ciao_sv_eq(t.ident, svz("load_argc"))) {
-      Op_Code op = { .kind = OP_CODE_LOAD_ARG_COUNT };
-      return ciao_da_push(ops, op);
-    }
 
     fprintf(stderr, Loc_Fmt" [ERROR] Unknown word used: '"CIAO_SV_Fmt"'\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
     return false;
@@ -547,3 +327,113 @@ bool parser_parse(Parser *p) {
 bool parser_parse_and_backpatch(Parser *p) {
   return parser_parse(p) && parser_backpatch(p);
 }
+
+
+// Command Handlers Mess
+
+static inline bool _parser__quick_add_op(Parser *p, Op_Code_Kind kind) {
+  Op_Code op = { .kind = kind };
+  return ciao_da_push(&p->ops, op);
+}
+
+bool _parser__handle_cmd_push(Parser *p, Token t) {
+  Op_Code op = { .kind = OP_CODE_PUSH };
+  if (!lexer_expect_next_one(p->lexer, TOK_INTEGER, &t)) return false;
+  op.data.push.value = t.integer;
+  return ciao_da_push(&p->ops, op);
+}
+
+bool _parser__handle_cmd_drop(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_DROP);         }
+bool _parser__handle_cmd_add(Parser *p, Token t)   { (void)t; return _parser__quick_add_op(p, OP_CODE_ADD);          }
+bool _parser__handle_cmd_sub(Parser *p, Token t)   { (void)t; return _parser__quick_add_op(p, OP_CODE_SUB);          }
+bool _parser__handle_cmd_mlt(Parser *p, Token t)   { (void)t; return _parser__quick_add_op(p, OP_CODE_MULT);         }
+bool _parser__handle_cmd_div(Parser *p, Token t)   { (void)t; return _parser__quick_add_op(p, OP_CODE_DIV);          }
+bool _parser__handle_cmd_dup(Parser *p, Token t)   { (void)t; return _parser__quick_add_op(p, OP_CODE_DUP);          }
+bool _parser__handle_cmd_swap(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_SWAP);         }
+bool _parser__handle_cmd_frot(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_FORWARD_ROT);  }
+bool _parser__handle_cmd_brot(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_BACKWARD_ROT); }
+bool _parser__handle_cmd_ret(Parser *p, Token t)   { (void)t; return _parser__quick_add_op(p, OP_CODE_RET);          }
+bool _parser__handle_cmd_quit(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_QUIT);         }
+bool _parser__handle_cmd_pchar(Parser *p, Token t) { (void)t; return _parser__quick_add_op(p, OP_CODE_PCHAR);        }
+bool _parser__handle_cmd_pzstr(Parser *p, Token t) { (void)t; return _parser__quick_add_op(p, OP_CODE_PZSTR);        }
+bool _parser__handle_cmd_pui16(Parser *p, Token t) { (void)t; return _parser__quick_add_op(p, OP_CODE_PU16);         }
+bool _parser__handle_cmd_psi16(Parser *p, Token t) { (void)t; return _parser__quick_add_op(p, OP_CODE_PS16);         }
+bool _parser__handle_cmd_pptr(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_PPTR);         }
+bool _parser__handle_cmd_pbuf(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_PBUF);         }
+
+bool _parser__handle_cmd_halt(Parser *p, Token t) {
+  Op_Code op = { .kind = OP_CODE_HALT };
+  if (!lexer_expect_next_one(p->lexer, TOK_INTEGER, &t)) return false;
+  op.data.halt.exit_code = t.integer;
+  return ciao_da_push(&p->ops, op);
+}
+
+bool _parser__handle_cmd_malloc(Parser *p, Token t)    { (void)t; return _parser__quick_add_op(p, OP_CODE_MEM_ALLOC);    }
+bool _parser__handle_cmd_msave(Parser *p, Token t)     { (void)t; return _parser__quick_add_op(p, OP_CODE_MEM_SAVE);     }
+bool _parser__handle_cmd_msave_ui8(Parser *p, Token t) { (void)t; return _parser__quick_add_op(p, OP_CODE_MEM_SAVE_UI8); }
+bool _parser__handle_cmd_msave_si8(Parser *p, Token t) { (void)t; return _parser__quick_add_op(p, OP_CODE_MEM_SAVE_SI8); }
+bool _parser__handle_cmd_mcopy(Parser *p, Token t)     { (void)t; return _parser__quick_add_op(p, OP_CODE_MEM_COPY);     }
+bool _parser__handle_cmd_mload(Parser *p, Token t)     { (void)t; return _parser__quick_add_op(p, OP_CODE_MEM_LOAD);     }
+bool _parser__handle_cmd_mload_ui8(Parser *p, Token t) { (void)t; return _parser__quick_add_op(p, OP_CODE_MEM_LOAD_UI8); }
+bool _parser__handle_cmd_mload_si8(Parser *p, Token t) { (void)t; return _parser__quick_add_op(p, OP_CODE_MEM_LOAD_SI8); }
+bool _parser__handle_cmd_mfree(Parser *p, Token t)     { (void)t; return _parser__quick_add_op(p, OP_CODE_MEM_FREE);     }
+
+bool _parser__handle_cmd_fopen(Parser *p, Token t) {
+  if (!lexer_expect_next_one(p->lexer, TOK_IDENT, &t)) {
+    fprintf(stderr, Loc_Fmt" [NOTE] Valid fopen instructions are: READ_WRITE | READ | WRITE\n", Loc_Arg(t.loc));
+    return false;
+  }
+  ui8 perm = 0;
+  if (ciao_sv_eq(t.ident, svz("READ_WRITE"))) {
+    perm = FOPEN_PERM_READ_WRITE;
+  } else if (ciao_sv_eq(t.ident, svz("READ"))) {
+    perm = FOPEN_PERM_READ;
+  } else if (ciao_sv_eq(t.ident, svz("WRITE"))) {
+    perm = FOPEN_PERM_WRITE;
+  } else {
+    fprintf(stderr, Loc_Fmt" [ERROR] Invalid fopen instructions provided: "CIAO_SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
+    fprintf(stderr, Loc_Fmt" [NOTE] Valid fopen instructions are: READ_WRITE | READ | WRITE\n", Loc_Arg(t.loc));
+    return false;
+  }
+  Op_Code op = { .kind = OP_CODE_FILE_OPEN, .data.file_open.perm = perm };
+  return ciao_da_push(&p->ops, op);
+}
+
+bool _parser__handle_cmd_fclose(Parser *p, Token t) { (void)t; return _parser__quick_add_op(p, OP_CODE_FILE_CLOSE);          }
+bool _parser__handle_cmd_fwrite(Parser *p, Token t) { (void)t; return _parser__quick_add_op(p, OP_CODE_FILE_WRITE);          }
+bool _parser__handle_cmd_fputc(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_FILE_PUT_CHAR);       }
+bool _parser__handle_cmd_fputz(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_FILE_PUT_ZSTR);       }
+bool _parser__handle_cmd_fread(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_FILE_READ);           }
+bool _parser__handle_cmd_fgetc(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_FILE_GET_CHAR);       }
+bool _parser__handle_cmd_fsize(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_FILE_SIZE);           }
+bool _parser__handle_cmd_perror(Parser *p, Token t) { (void)t; return _parser__quick_add_op(p, OP_CODE_PRINT_ERROR_MESSAGE); }
+
+bool _parser__handle_label_referencing_op_code(Parser *p, Token t, Op_Code_Kind kind) {
+  Op_Code op = { .kind = kind };
+  if (!lexer_expect_next_some(p->lexer, (Token_Kind[]){TOK_IDENT, TOK_LABEL}, 2, &t)) return false;
+  Label *label = parser_get_label_by_name(p, t.ident);
+  if (!label) {
+    label = parser_add_label(p, 0, t.ident);
+    if (!label) return false;
+  }
+  if (label->found) {
+    op.data.jmp.addr = label->op_index;
+  } else {
+    Patch_Request patch = {
+      .label_id = label->id,
+      .op_index = p->ops.len,
+      .name = label->name,
+      .loc = t.loc,
+    };
+    if (!ciao_da_push(&p->patches, patch)) return false;
+  }
+  return ciao_da_push(&p->ops, op);
+}
+
+bool _parser__handle_cmd_call(Parser *p, Token t) { return _parser__handle_label_referencing_op_code(p, t, OP_CODE_CALL); }
+bool _parser__handle_cmd_jmp(Parser *p, Token t)  { return _parser__handle_label_referencing_op_code(p, t, OP_CODE_JMP); }
+bool _parser__handle_cmd_jnz(Parser *p, Token t)  { return _parser__handle_label_referencing_op_code(p, t, OP_CODE_JNZ); }
+bool _parser__handle_cmd_jz(Parser *p, Token t)   { return _parser__handle_label_referencing_op_code(p, t, OP_CODE_JZ); }
+
+bool _parser__handle_cmd_load_arg(Parser *p, Token t)  { (void)t; return _parser__quick_add_op(p, OP_CODE_LOAD_ARG);       }
+bool _parser__handle_cmd_load_argc(Parser *p, Token t) { (void)t; return _parser__quick_add_op(p, OP_CODE_LOAD_ARG_COUNT); }
