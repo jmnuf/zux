@@ -48,12 +48,12 @@
     push 1 add swap     // [ char_b, ptr_b, ptr_a ] -> [ char_b, ptr_a, ptr_b ]
     brot                // [ ptr_a, ptr_b, char_b ]
     jnz _zstr_eq__check // [ ptr, ptr ]
-    drop drop // [ ]
+    drop2 // [ ]
     @true
     ret
 
   :_zstr_eq__diff    // [ ptr, ptr ]
-    drop drop
+    drop2
     @false
     ret
 

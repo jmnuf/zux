@@ -41,6 +41,7 @@ typedef struct {
 #define COMMANDS(X) \
   X(push)           \
   X(drop)           \
+  X(drop2)          \
   X(add)            \
   X(sub)            \
   X(mlt)            \

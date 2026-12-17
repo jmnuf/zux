@@ -69,6 +69,7 @@ bool read_bytecode_file(const char *file_path, Ops *ops) {
     case OP_CODE_DUP: case OP_CODE_SWAP:
     case OP_CODE_FORWARD_ROT: case OP_CODE_BACKWARD_ROT:
     case OP_CODE_DROP: case OP_CODE_DUP2:
+    case OP_CODE_DROP2:
     case OP_CODE_RET: case OP_CODE_QUIT:
     case OP_CODE_ADD: case OP_CODE_SUB:
     case OP_CODE_MULT: case OP_CODE_DIV:

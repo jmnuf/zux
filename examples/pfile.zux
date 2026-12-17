@@ -59,7 +59,7 @@ quit
 
 :_fread_failed
   perror
-  drop drop
+  drop2
   mfree fclose
   push 1
   ret
@@ -72,7 +72,7 @@ quit
   ret
 
 :_read_error // [ garbage, errno ]
-  drop drop
+  drop2
   @zstr`Failed to read file: ' call print_stack_zstr
   call fname pzstr
   ret

@@ -24,11 +24,11 @@
 :__file_read_all__malloced
   swap fread // [ fd, ptr, len, n, errno ]
   dup jz __file_read_all__read_bytes
-  perror drop drop
+  perror drop2
   mfree fclose
   jmp __file_read_all__error_return
 :__file_read_all__read_bytes
-  drop drop // [ fd, ptr, len ]
+  drop2 // [ fd, ptr, len ]
   brot fclose
   @true
   ret
@@ -122,5 +122,5 @@
   push 1 add
   jmp printf
 :__printf__end // [ ptr, char ]
-  drop drop
+  drop2
   ret

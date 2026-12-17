@@ -15,7 +15,7 @@ quit
   push 1 add
   jmp _loop
 :_end
-  drop drop
+  drop2
   ret
 
   

@@ -44,7 +44,7 @@ quit
   push 1 ret
 
 :failed_foo_read // [ path, nil, 0 ]
-  drop drop
+  drop2
   @zstr `Failed to read ' call print_stack_zstr
   dup pzstr mfree
   push '\n pchar
