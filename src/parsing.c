@@ -130,7 +130,7 @@ bool parser_step(Parser *p, bool *done) {
             c = '\n';
           } else if (c == 't') {
             c = '\t';
-          } else {
+          } else if (c != '\'') {
             fprintf(stderr, Loc_Fmt"[WARNING] Unknown escape sequence used: \\%c\n", Loc_Arg(t.loc), c);
           }
           i--;

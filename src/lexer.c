@@ -103,7 +103,14 @@ Token lexer_next(Lexer *l) {
       Loc end_loc = loc;
       loc.sv = sv;
       uisz len = 0;
-      while (len < sv.len && sv.data[len] != '\'') {
+      while (len < sv.len) {
+        if (len > 0) {
+          if (sv.data[len] == '\'' && sv.data[len-1] != '\\') {
+            break;
+          }
+        } else if (sv.data[len] == '\'') {
+          break;
+        }
         end_loc.col++;
         len++;
       }
