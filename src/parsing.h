@@ -35,6 +35,7 @@ typedef struct {
   Ops ops;
   CIAO_DynamicArray(Label) labels;
   CIAO_DynamicArray(Patch_Request) patches;
+  uisz cur_label_id;
   uisz next_label_id;
 } Parser;
 
@@ -87,9 +88,11 @@ typedef struct {
 
 Ciao_String_View strref2vista(const Ciao_Strut *st, const StrRef rf);
 char *parser_store_sv(Parser *p, Ciao_String_View sv);
+const char *parser_get_sublabel_full_name(Parser *p, Ciao_Vista base_name);
 Label *parser_get_label_by_name(Parser *p, Ciao_String_View name);
 Label *parser_get_label_by_id(Parser *p, uisz id);
 Label *parser_add_label(Parser *p, uisz index, Ciao_String_View name);
+Label *parser_add_sublabel(Parser *p, uisz index, Ciao_String_View name);
 bool parser_parse_and_backpatch(Parser *p);
 bool parser_step(Parser *p, bool *done);
 bool parser_parse(Parser *p);

@@ -44,6 +44,21 @@ char *parser_store_sv(Parser *p, Ciao_String_View sv) {
   return st->items + (st->len - sv.len);
 }
 
+const char *parser_get_sublabel_full_name(Parser *p, Ciao_Vista base_name) {
+  Label *parent = parser_get_label_by_id(p, p->cur_label_id);
+  Ciao_String_View pname = strref2vista(&p->strings_buffer, parent->name);
+  return nob_temp_sprintf(Vista_Fmt"."Vista_Fmt, Vista_Arg(pname), Vista_Arg(base_name));
+}
+
+Label *parser_get_program_label_by_name(Parser *p, Ciao_String_View name, bool is_sublabel) {
+  if (!is_sublabel) return parser_get_label_by_name(p, name);
+  size_t save_point = nob_temp_save();
+  const char *full_name = parser_get_sublabel_full_name(p, name);
+  Label *label = parser_get_label_by_name(p, svz(full_name));
+  nob_temp_rewind(save_point);
+  return label;
+}
+
 Label *parser_get_label_by_name(Parser *p, Ciao_String_View name) {
   ciao_da_foreach(Label, it, &p->labels) {
     if (ciao_sv_eq_sv(strref2vista(&p->strings_buffer, it->name), name)) return it;
@@ -77,8 +92,39 @@ Label *parser_add_label(Parser *p, uisz index, Ciao_String_View name) {
   label.name.len = name.len;
   if (!ciao_da_push(&p->labels, label)) return NULL;
   Label *pLabel = ciao_da_last(&p->labels);
-  pLabel->id = p->next_label_id++;
+  pLabel->id = ++p->next_label_id;
   return pLabel;
+}
+
+Label *parser_add_sublabel(Parser *p, uisz index, Ciao_String_View name) {
+  size_t save_point = nob_temp_save();
+  const char *full_name = parser_get_sublabel_full_name(p, name);
+  Label *sublabel = parser_add_label(p, index, svz(full_name));
+  nob_temp_rewind(save_point);
+  return sublabel;
+}
+
+static bool parser_handle_label(Parser *p, Ciao_Vista ident, Loc loc, uisz *found_id) {
+  Ops *ops = &p->ops;
+  Label *label = parser_get_label_by_name(p, ident);
+  if (label != NULL) {
+    if (found_id) *found_id = label->id;
+    if (label->found) {
+      fprintf(stderr, Loc_Fmt" [ERROR] Redefining label that already exists: "CIAO_SV_Fmt"\n", Loc_Arg(loc), CIAO_SV_Arg(ident));
+      return false;
+    }
+    label->op_index = ops->len;
+    label->found = true;
+  } else {
+    label = parser_add_label(p, ops->len, ident);
+    if (!label) {
+      fprintf(stderr, Loc_Fmt" [ERROR,internal] Failed to retrieve label while attempting to define it\n", Loc_Arg(loc));
+      return false;
+    }
+    label->found = true;
+    if (found_id) *found_id = label->id;
+  }
+  return true;
 }
 
 bool parser_step(Parser *p, bool *done) {
@@ -232,38 +278,29 @@ bool parser_step(Parser *p, bool *done) {
     fprintf(stderr, Loc_Fmt" [ERROR] Unknown macro "CIAO_SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
     return false;
 
-  case TOK_LABEL: {
-    Label *label = parser_get_label_by_name(p, t.ident);
-    // fprintf(stderr, Loc_Fmt" [DEBUG] Hit label: "CIAO_SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
-    // fprintf(stderr, Loc_Fmt" [DEBUG] Referenced: %s\n", Loc_Arg(t.loc), !label?"false":"true" );
-    if (label != NULL) {
-      if (label->found) {
-        fprintf(stderr, Loc_Fmt" [ERROR] Redefining label that already exists: "CIAO_SV_Fmt"\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
-        return false;
-      }
-      label->op_index = ops->len;
-      label->found = true;
-    } else {
-      label = parser_add_label(p, ops->len, t.ident);
-      if (!label) {
-        fprintf(stderr, Loc_Fmt" [ERROR,internal] Failed to retrieve label while attempting to define it\n", Loc_Arg(t.loc));
-        return false;
-      }
-      // Ciao_Vista lname = strref2vista(&p->strings_buffer, label->name);
-      // printf(Loc_Fmt" [DEBUG] Added label: "Vista_Fmt"(%zu)\n", Loc_Arg(t.loc), Vista_Arg(lname), label->id);
-      label->found = true;
+  case TOK_SUBLABEL: {
+    if (p->cur_label_id == 0) {
+      fprintf(stderr, Loc_Fmt" [ERROR] Using a sublabel but there is no parent label before it.\n", Loc_Arg(t.loc));
+      return false;
     }
-  } return true;
+    Label *parent = parser_get_label_by_id(p, p->cur_label_id);
+    size_t save_point = nob_temp_save();
+    Ciao_String_View pname = strref2vista(&p->strings_buffer, parent->name);
+    const char *label_name = nob_temp_sprintf(Vista_Fmt"."Vista_Fmt, Vista_Arg(pname), Vista_Arg(t.ident));
+    bool result = parser_handle_label(p, svz(label_name), t.loc, NULL);
+    nob_temp_rewind(save_point);
+    return result;
+  }
+
+  case TOK_LABEL:
+    if (!parser_handle_label(p, t.ident, t.loc, &p->cur_label_id)) return false;
+    return true;
 
   case TOK_IDENT:
-
     for (size_t i = 0; i <  commands_count; ++i) {
       if (!ciao_sv_eq(t.ident, svz(commands[i].ident))) continue;
       return commands[i].handler(p, t);
     }
-
-
-
     fprintf(stderr, Loc_Fmt" [ERROR] Unknown word used: '"CIAO_SV_Fmt"'\n", Loc_Arg(t.loc), CIAO_SV_Arg(t.ident));
     return false;
 
@@ -412,10 +449,14 @@ bool _parser__handle_cmd_perror(Parser *p, Token t) { (void)t; return _parser__q
 
 bool _parser__handle_label_referencing_op_code(Parser *p, Token t, Op_Code_Kind kind) {
   Op_Code op = { .kind = kind };
-  if (!lexer_expect_next_some(p->lexer, (Token_Kind[]){TOK_IDENT, TOK_LABEL}, 2, &t)) return false;
-  Label *label = parser_get_label_by_name(p, t.ident);
+  if (!lexer_expect_next_some(p->lexer, &t, TOK_IDENT, TOK_LABEL, TOK_SUBLABEL)) return false;
+  Label *label = parser_get_program_label_by_name(p, t.ident, t.kind == TOK_SUBLABEL);
   if (!label) {
-    label = parser_add_label(p, 0, t.ident);
+    if (t.kind == TOK_SUBLABEL) {
+      label = parser_add_sublabel(p, 0, t.ident);
+    } else {
+      label = parser_add_label(p, 0, t.ident);
+    }
     if (!label) return false;
   }
   if (label->found) {

@@ -6,33 +6,33 @@
 // @returns [ ptr, ui16, bool ] pointer to read bytes and also the amount of bytes read, with at the top if we succeeded
 :file_read_all
   fopen READ
-  dup jz __file_read_all__opened
+  dup jz .opened
   perror drop
-  jmp __file_read_all__error_return
-:__file_read_all__opened drop
+  jmp .error_return
+.opened drop
   fsize
-  dup jz __file_read_all__got_size
+  dup jz .got_size
   perror drop fclose
-  jmp __file_read_all__error_return
-:__file_read_all__got_size drop
+  jmp .error_return
+.got_size drop
   dup malloc // [ fd, len, ptr ]
-  dup jnz __file_read_all__malloced
+  dup jnz .malloced
   drop @zstr `Out of Memory\n'
   pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar pchar drop
   drop fclose
-  jmp __file_read_all__error_return
-:__file_read_all__malloced
+  jmp .error_return
+.malloced
   swap fread // [ fd, ptr, len, n, errno ]
-  dup jz __file_read_all__read_bytes
+  dup jz .read_bytes
   perror drop2
   mfree fclose
-  jmp __file_read_all__error_return
-:__file_read_all__read_bytes
+  jmp .error_return
+.read_bytes
   drop2 // [ fd, ptr, len ]
   brot fclose
   @true
   ret
-:__file_read_all__error_return
+.error_return
   push 0 push 0 // NULL ptr, length 0
   @false
   ret
@@ -45,20 +45,20 @@
 // @returns boolean saying whether or not it succeeded
 :file_write_all // [ content, len, path ] -> [ bool ]
   fopen WRITE
-  dup jnz __file_write_all__open_failed
+  dup jnz .open_failed
   drop frot // [ content, len, fd ] -> [ fd, content, len ]
   fwrite // [ fd, content, len ] -> [ fd, error ]
-  dup jnz __file_write_all__fwrite_failed
+  dup jnz .fwrite_failed
   drop
   fclose
   @true
   ret
-:__file_write_all__fwrite_failed
+.fwrite_failed
   perror
   fclose
   @false
   ret
-:__file_write_all__open_failed
+.open_failed
   perror drop
   @false
   ret
@@ -70,21 +70,21 @@
 // @returns nothing
 :printf
   dup mload_ui8 dup
-  jz __printf__end
+  jz .end
   dup push '% sub // [ ..vargs, fmt, char, diff ]
-  jnz __printf__pchar
+  jnz .pchar
   drop push 1 add  // [ ..vargs, fmt ]
   dup mload_ui8 dup
   push 's sub
-  jz __printf__pzstr
+  jz .pzstr
   dup push 'S sub
-  jz __printf__pbuf
+  jz .pbuf
   dup push 'd sub
-  jz __printf__psi16
+  jz .psi16
   dup push 'u sub
-  jz __printf__pui16
+  jz .pui16
   dup push '% sub
-  jz __printf__pchar
+  jz .pchar
   push '\n pchar
   // Printing error message, once file data is setup this will be nicer. Though not sure if I should
   // still keep it like this for the backwards compat with ZUX! files to be able to use this func?
@@ -97,30 +97,30 @@
   pchar
   push '\n pchar
   halt 12 // Unknown format specifier, not sure if what's better crashing or just ignoring it?
-:__printf__pui16
+.pui16
   drop swap
   pui16
   push 1 add
   jmp printf
-:__printf__psi16
+.psi16
   drop swap
   psi16
   push 1 add
   jmp printf
-:__printf__pzstr
+.pzstr
   drop swap
   pzstr
   push 1 add
   jmp printf
-:__printf__pbuf // [ buf, buf_len, fmt, char ]
+.pbuf // [ buf, buf_len, fmt, char ]
   drop frot  // -> [ fmt, buf, buf_len ]
   pbuf
   push 1 add
   jmp printf
-:__printf__pchar // [ ..vargs, fmt, char ]
+.pchar // [ ..vargs, fmt, char ]
   pchar
   push 1 add
   jmp printf
-:__printf__end // [ ptr, char ]
+.end // [ ptr, char ]
   drop2
   ret

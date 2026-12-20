@@ -19,6 +19,7 @@ typedef enum {
 
   TOK_IDENT = 256,
   TOK_LABEL,
+  TOK_SUBLABEL,
   TOK_INTEGER,
   TOK_STRING,
   TOK_MACRO,
@@ -46,7 +47,8 @@ typedef struct {
 const char *token_kind_name(Token_Kind kind);
 void lexer_init(Lexer *l, const char *file_path, const char *buf, uisz buf_size);
 Token lexer_next(Lexer *l);
-bool lexer_expect_next_some(Lexer *l, Token_Kind *kinds, uisz kinds_count, Token *out);
-#define lexer_expect_next_one(l, kind, out) lexer_expect_next_some((l), (Token_Kind[]){ (kind) }, 1, (out))
+bool lexer_expect_next_some_size(Lexer *l, Token_Kind *kinds, uisz kinds_count, Token *out);
+#define lexer_expect_next_one(l, kind, out) lexer_expect_next_some_size((l), (Token_Kind[]){ (kind) }, 1, (out))
+#define lexer_expect_next_some(l, out, ...) lexer_expect_next_some_size((l), ((Token_Kind[]){__VA_ARGS__}), sizeof((Token_Kind[]){__VA_ARGS__})/sizeof(Token_Kind), (out))
 
 #endif// _ZUX_LEXER_TYPES_

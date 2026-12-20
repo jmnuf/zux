@@ -19,6 +19,8 @@ const char *token_kind_name(Token_Kind kind) {
     return "Identifier";
   case TOK_LABEL:
     return "Label";
+  case TOK_SUBLABEL:
+    return "SubLabel";
 
   case TOK_INTEGER:
     return "Integer";
@@ -38,6 +40,50 @@ void lexer_init(Lexer *l, const char *file_path, const char *buf, uisz buf_size)
   l->file_path = file_path;
   l->buffer = ciao_sv_from_parts(buf, buf_size);
   l->loc = (Loc){ .row = 1, .col = 1, .file_path = file_path };
+}
+
+static inline bool is_ident(int c) {
+  return isalnum(c) || c == '_';
+}
+static inline bool is_ident_starter(int c) {
+  return isalpha(c) || c == '_';
+}
+
+static Token lexer_lex_ident_using_token(Lexer *l, Loc loc) {
+  Ciao_String_View *sv = &l->buffer;
+  l->loc = loc;
+  Loc *el = &l->loc;
+  loc.sv = *sv;
+  Token t = { .loc = loc };
+  if (sv->data[0] == '@') {
+    t.kind = TOK_MACRO;
+  } else if (sv->data[0] == ':') {
+    t.kind = TOK_LABEL;
+  } else if (sv->data[0] == '.') {
+    t.kind = TOK_SUBLABEL;
+  } else {
+    t.kind = TOK_IDENT;
+  }
+  if (t.kind != TOK_IDENT) {
+    ciao_sv_chop_left(sv, 1);
+    el->col++;
+  }
+  uisz len = 0;
+  while (len < sv->len) {
+    if (!is_ident(sv->data[len])) break;
+    el->col++;
+    len++;
+  }
+  // if (t.kind == TOK_IDENT && len == 0) {
+    //   fprintf(stderr, Loc_Fmt" [ERROR,internal] Failed to read identifier properly as it was given a length of 0.\n", Loc_Arg(loc));
+    //   fprintf(stderr, "    [NOTE] *sv.data <- %c\n", *sv.data);
+    //   fprintf(stderr, "    [NOTE] sv.len <- %zu\n", sv.len);
+    //   fprintf(stderr, "    [NOTE] len <- %zu\n", len);
+    //   abort();
+    // }
+  t.ident = ciao_sv_from_parts(sv->data, len);
+  ciao_sv_chop_left(sv, len);
+  return t;
 }
 
 Token lexer_next(Lexer *l) {
@@ -140,54 +186,20 @@ Token lexer_next(Lexer *l) {
       break;
     }
 
-    if (isalpha(*sv.data) || *sv.data == '_') {
-      Loc end_loc = loc;
-      loc.sv = sv;
-      uisz len = 0;
-      while (len < sv.len && (isalnum(sv.data[len]) || sv.data[len] == '_')) {
-        end_loc.col++;
-        len++;
-      }
-      t.kind = TOK_IDENT;
-      t.loc = loc;
-      t.ident = ciao_sv_from_parts(sv.data, len);
-      ciao_sv_chop_left(&sv, len);
-      l->loc = end_loc;
+    if (*sv.data == '@' || *sv.data == ':' || is_ident_starter(*sv.data)) {
+      l->buffer = sv;
+      t = lexer_lex_ident_using_token(l, loc);
+      sv = l->buffer;
       break;
     }
 
-    if (*sv.data == '@') {
-      Loc end_loc = loc;
-      ciao_sv_chop_left(&sv, 1);
-      loc.sv = sv;
-      uisz len = 0;
-      while (len < sv.len && ((len == 0 ? isalpha(sv.data[len]) : isalnum(sv.data[len])) || sv.data[len] == '_')) {
-        end_loc.col++;
-        len++;
+    if (*sv.data == '.') {
+      if (sv.len > 1 && is_ident(sv.data[1])) {
+        l->buffer = sv;
+        t = lexer_lex_ident_using_token(l, loc);
+        sv = l->buffer;
+        break;
       }
-      t.kind = TOK_MACRO;
-      t.loc = loc;
-      t.ident = ciao_sv_from_parts(sv.data, len);
-      ciao_sv_chop_left(&sv, len);
-      l->loc = end_loc;
-      break;
-    }
-
-    if (*sv.data == ':') {
-      Loc end_loc = loc;
-      ciao_sv_chop_left(&sv, 1);
-      loc.sv = sv;
-      uisz len = 0;
-      while (len < sv.len && (sv.data[len] == '_' || (len == 0 ? isalpha(*sv.data) : isalnum(sv.data[len])))) {
-        end_loc.col++;
-        len++;
-      }
-      t.kind = TOK_LABEL;
-      t.loc = loc;
-      t.ident = ciao_sv_from_parts(sv.data, len);
-      ciao_sv_chop_left(&sv, len);
-      l->loc = end_loc;
-      break;
     }
 
     if (*sv.data == ',') {
@@ -211,7 +223,7 @@ Token lexer_next(Lexer *l) {
   return t;
 }
 
-bool lexer_expect_next_some(Lexer *l, Token_Kind *kinds, uisz kinds_count, Token *out) {
+bool lexer_expect_next_some_size(Lexer *l, Token_Kind *kinds, uisz kinds_count, Token *out) {
   static Ciao_Strut st = {0};
   Token t = lexer_next(l);
   st.len = 0;
