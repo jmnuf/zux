@@ -390,10 +390,10 @@ int main(int argc, char **argv) {
       const char *zux_path = generate_output_path("zuxc", flags);
       da_foreach(const char*, it, &examples) {
         String_View v = sv_from_cstr(*it);
-        if (sv_eq(v, sv_from_parts(".", 1)) || sv_eq(v, sv_from_parts("..", 2))) continue;
-        const char *file_name = temp_file_name(*it);
+        if (!sv_ends_with_cstr(v, ".zux")) continue;
+        const char *file_name = temp_sprintf("%.*s", (int)(strrchr(v.data, '.') - v.data), v.data);
         cmd_append(&cmd, zux_path);
-        cmd_append(&cmd, temp_sprintf("./examples/%s", file_name), temp_sprintf(BUILD_FOLDER"%s.bzx", file_name));
+        cmd_append(&cmd, temp_sprintf("./examples/%s.zux", file_name), temp_sprintf(BUILD_FOLDER"%s.bzx", file_name));
         if (!cmd_run(&cmd, .async = procs)) return 1;
       }
       if (!procs_wait_and_reset(procs)) return 1;
@@ -401,17 +401,18 @@ int main(int argc, char **argv) {
       zux_path = generate_output_path("zuxm", flags);
       da_foreach(const char*, it, &examples) {
         String_View v = sv_from_cstr(*it);
-        if (sv_eq(v, sv_from_parts(".", 1)) || sv_eq(v, sv_from_parts("..", 2))) continue;
-        const char *file_name = temp_file_name(*it);
+        if (!sv_ends_with_cstr(v, ".zux")) continue;
+        const char *file_name = temp_sprintf("%.*s", (int)(strrchr(v.data, '.') - v.data), v.data);
         cmd_append(&cmd, zux_path);
         cmd_append(&cmd, temp_sprintf(BUILD_FOLDER"%s.bzx", file_name));
-        if (strcmp(file_name, "print-args.zux") == 0) {
+        if (strcmp(file_name, "print-args") == 0) {
           cmd_append(&cmd, "foo", "bar", "baz");
-        } else if (strcmp(file_name, "pfile.zux") == 0) {
+        } else if (strcmp(file_name, "pfile") == 0) {
           cmd_append(&cmd, "README.md");
         }
         if (!cmd_run(&cmd)) return 1;
       }
+      nob_delete_file("foo.txt");
     } else {
       const char *output_path = generate_output_path(run_program, flags);
       cmd_append(&cmd, output_path);
