@@ -11,6 +11,7 @@
 ;;
 ;; Syntax:
 ;;   :label       Label
+;;   .label       SubLabel
 ;;   'a           Character constant
 ;;   '\n          Escaped character constant
 ;;   `... '       Multiline string
@@ -104,7 +105,7 @@ Add additional keywords to this list."
   (regexp-opt zux-keywords 'words))
 
 (defconst zux--label-regexp
-  ":[[:alpha:]_][[:alnum:]_]*"
+  "[:.][[:alnum:]_][[:alnum:]_]*"
   "Regexp matching Zux labels.")
 
 (defconst zux--char-regexp
@@ -132,7 +133,18 @@ Add additional keywords to this list."
   "Return non-nil if the current line defines a label."
   (save-excursion
     (back-to-indentation)
-    (looking-at ":\\(?:[[:alpha:]_][[:alnum:]_]*\\)")))
+    (looking-at ":\\(?:[[:alnum:]_][[:alnum:]_]*\\)")))
+
+(defun zux--line-sublabel-p ()
+  "Return non-nil if the current line defines a sublabel."
+  (save-excursion
+    (back-to-indentation)
+    (looking-at "\\.[[:alnum:]_]+")))
+
+(defun zux--line-any-label-p ()
+  "Return non-nil if the current line defines any kind of label."
+  (or (zux--line-label-p)
+      (zux--line-sublabel-p)))
 
 (defun zux--line-control-flow-p ()
   "Return non-nil if the current line starts with a control-flow keyword."
@@ -154,10 +166,11 @@ Add additional keywords to this list."
         (unless (looking-at-p "^[ \t]*$")
           (setq found t
                 indent (current-indentation)
-                label (zux--line-label-p)
+                label (zux--line-any-label-p)
                 control-flow (zux--line-control-flow-p))))
       (when found
         (list indent label control-flow)))))
+
 
 (defun zux-indent-line ()
   "Indent the current line according to Zux indentation rules."
@@ -166,16 +179,23 @@ Add additional keywords to this list."
          (previous-indent (or (car info) 0))
          (previous-label (cadr info))
          (current-label (zux--line-label-p))
+         (current-sublabel (zux--line-sublabel-p))
          (indent
           (cond
-           ;; A label follows the surrounding indentation.
-           ;; Return to the indentation before the previous label block.
+           ;; Main labels return to the surrounding indentation.
            (current-label
             (if previous-label
                 previous-indent
               (max 0 (- previous-indent zux-indent-offset))))
 
-           ;; A label definition increases the next line's indentation.
+           ;; Sublabels retain their current scope indentation,
+           ;; but discard one level of previous sublabel indentation.
+           (current-sublabel
+            (if (> previous-indent zux-indent-offset)
+                (- previous-indent zux-indent-offset)
+              previous-indent))
+
+           ;; Both label types introduce another indentation level.
            (previous-label
             (+ previous-indent zux-indent-offset))
 
@@ -188,6 +208,7 @@ Add additional keywords to this list."
     ;; Preserve point's relative position when possible.
     (when (> offset 0)
       (move-to-column (+ indent offset)))))
+
 
 ;;; Major mode definition
 
