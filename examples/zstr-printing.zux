@@ -17,10 +17,10 @@ quit
   ret
 
 :pbool // [ si16 ]
-  jz __pbool_false
+  jz .false
   @zstr `true' call print_stack_zstr
   ret
-  :__pbool_false
+  .false
   @zstr `false' call print_stack_zstr
   ret
 

@@ -7,15 +7,15 @@ quit
 :_start
   load_argc
   push 0
-:_loop // [ count, i ]
-  dup brot dup frot // [ i, count, i, count ]
-  sub jz _end  // [ i, count ]
-  swap dup load_arg
-  pzstr push '\n pchar
-  push 1 add
-  jmp _loop
-:_end
-  drop2
-  ret
+  .loop // [ count, i ]
+    dup2 sub  // [ count, i, diff ]
+    jz .end   // [ count, i ]
+    dup load_arg
+    pzstr push '\n pchar
+    push 1 add
+    jmp .loop
+  .end
+    drop2
+    ret
 
   
