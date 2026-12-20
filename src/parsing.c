@@ -190,6 +190,15 @@ bool parser_step(Parser *p, bool *done) {
       return ciao_da_push(ops, op);
     }
 
+    if (ciao_sv_eq(t.ident, svz("pchar"))) {
+      if (!lexer_expect_next_one(l, TOK_INTEGER, &t)) return false;
+      Op_Code op;
+      op = (Op_Code){ .kind = OP_CODE_PUSH, .data.push.value = t.integer };
+      ciao_da_push(ops, op);
+      op = (Op_Code){ .kind = OP_CODE_PCHAR };
+      return ciao_da_push(ops, op);
+    }
+
     if (ciao_sv_eq(t.ident, svz("true"))) {
       Op_Code op = { .kind = OP_CODE_PUSH, .data.push.value = 1 };
       return ciao_da_push(ops, op);
