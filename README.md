@@ -23,4 +23,4 @@ cl.exe /Fe:nob.exe /utf-8 nob.c
 .\nob.exe -O run examples
 ```
 
-Nob builds 2 executables which are `zuxc` and `zuxm` (with a suffix saying the build type) whic are the compiler and runner respectively. The compiler generates bytecode based on zux script files which follow a simple mesh of assembly labels/jumps with stack based language features. You can explore the example.zux for a view of the language.
+Nob builds 2 executables which are `zuxc` and `zuxm` (with a suffix saying the build type) which are the compiler and runner respectively. The compiler generates bytecode based on zux script files which follow a simple mesh of assembly labels/jumps with stack based language features. You can explore the files in the examples folder for a view of the language.
